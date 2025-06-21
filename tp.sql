@@ -1,0 +1,2 @@
+drop database if exists deantueno_fernandez_saibur_zeolla_db2;
+create database deantueno_fernandez_saibur_zeolla_db2;
