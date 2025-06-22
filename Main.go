@@ -104,14 +104,80 @@ func createTables() {
 
 
 func crearPK() {
-	
+
+func crearPK() {
+    db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer db.Close()
+
+    
+    _, err = db.Exec(`
+        ALTER TABLE operadore ADD PRIMARY KEY (id_operadore);
+        -- si alguna tabla no tiene PK definida en la creación, agregala acá
+    `)
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    fmt.Println("Claves primarias agregadas correctamente.")
+}
+
+
 }
 
 
 func crearFK() {
-	
+	db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer db.Close()
+
+    _, err = db.Exec(`
+        ALTER TABLE cola_atencion
+            ADD CONSTRAINT fk_cliente FOREIGN KEY (id_cliente) REFERENCES cliente(id_cliente),
+            ADD CONSTRAINT fk_operadore FOREIGN KEY (id_operadore) REFERENCES operadore(id_operadore);
+
+        ALTER TABLE tramite
+            ADD CONSTRAINT fk_cliente_tramite FOREIGN KEY (id_cliente) REFERENCES cliente(id_cliente),
+            ADD CONSTRAINT fk_cola_atencion FOREIGN KEY (id_cola_atencion) REFERENCES cola_atencion(id_cola_atencion);
+    `)
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    fmt.Println("Claves foráneas agregadas correctamente.")
 }
 
+}
+
+func eliminarPKsYFKs() {
+    db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer db.Close()
+
+    _, err = db.Exec(`
+        ALTER TABLE cola_atencion
+            DROP CONSTRAINT IF EXISTS fk_cliente,
+            DROP CONSTRAINT IF EXISTS fk_operadore;
+
+        ALTER TABLE tramite
+            DROP CONSTRAINT IF EXISTS fk_cliente_tramite,
+            DROP CONSTRAINT IF EXISTS fk_cola_atencion;
+
+        ALTER TABLE operadore DROP CONSTRAINT IF EXISTS operadore_pkey;
+        -- eliminá las PKs según los nombres que tenga tu base, o usá DROP CONSTRAINT con el nombre correcto
+    `)
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    fmt.Println("Claves primarias y foráneas eliminadas correctamente.")
+}
 
 
 
