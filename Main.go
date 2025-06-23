@@ -14,23 +14,23 @@ func main() {
          var opcion int
 
          for opcion != 10 {
-         	fmt.Println("Elegi una opcion: ")
-         	fmt.Println("1. Crear BD")
-         	fmt.Println("2. Crear Tablas")
-         	fmt.Println("3. Agregar PKs y FKs")
-         	fmt.Println("4. Eliminar PKs y FKs")
-         	fmt.Println("5. Cargar datos")
-         	fmt.Println("6. Crear sp y trigger")
-         	fmt.Println("7. Ingresar llamado")
-         	fmt.Println("8. Desistimiento de llamado")
-         	fmt.Println("9. Atencion llamado en espera")
-         	fmt.Println("10. Alta de tramite")
-         	fmt.Println("11. Finalizacion de llamdo")
-         	fmt.Println("12. Cierre de tramite")
-         	fmt.Println("13. Reporte de rendimiento operadore")
-         	fmt.Println("14. Envio de emails a clientes")
+         	fmt.Println("elegi una opcion: ")
+         	fmt.Println("1. crear BD")
+         	fmt.Println("2. crear Tablas")
+         	fmt.Println("3. agregar PKs y FKs")
+         	fmt.Println("4. eliminar PKs y FKs")
+         	fmt.Println("5. cargar datos")
+         	fmt.Println("6. crear sp y trigger")
+         	fmt.Println("7. ingresar llamado")
+         	fmt.Println("8. desistimiento de llamado")
+         	fmt.Println("9. atencion llamado en espera")
+         	fmt.Println("10. alta de tramite")
+         	fmt.Println("11. finalizacion de llamdo")
+         	fmt.Println("12. cierre de tramite")
+         	fmt.Println("13. reporte de rendimiento operadore")
+         	fmt.Println("14. envio de emails a clientes")
          	fmt.Println("15. salir")
-         	fmt.Println("Ingrese una opcion: ")
+         	fmt.Println("ingrese una opcion: ")
          	fmt.Scanf("%d", &opcion)
 
          	switch {
@@ -42,11 +42,13 @@ func main() {
          		     createPK()
          		     createFK()
          		case opcion == 4:
-         		     cargarDatos()
+         		     eliminarPK()
+         		     eliminarFK()        		    
          	    case opcion == 5:
-         	         crearSP()
-         	         crearTriggers()
+         	        cargarDatos()
          	    case opcion == 6:
+         	        crearSP() 
+         	        crearTriggers()
          	    case opcion == 7:
          	    case opcion == 8:
          	    case opcion == 9:
@@ -56,10 +58,10 @@ func main() {
          	    case opcion == 13:
          	    case opcion == 14:
          	    case opcion == 15:
-         	         fmt.Println("Adios!")
+         	         fmt.println("adios!")
          	         
          	    default:
-         	         fmt.Println("La opcion ingresada no es valida, por favor ingrese otro numero")
+         	         fmt.println("la opcion ingresada no es valida, por favor ingrese otro numero")
          	    
          		   
          	}
@@ -70,21 +72,26 @@ func main() {
          }
 
          
-
-
-
+func dbConnection()(*sql.DB, error){		//conexion a la base de datos
+    db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
+	if err != nil{
+       log.Fatal(err)
+	}
+	return db, nil
+}
 
 func crearDB() {
 
-    db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=guarani sslmode=disable")
+    db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
     if err != nil {
         log.Fatal(err)
     }
+    
     defer db.Close()
 
 
 
-func createTables() {
+func createtables() {
 
     _, err = db.Exec(`create table clientes (id_cliente int, nombre text, apellido text, dni int, fecha_nacimiento date, telefono int, email text);
     create table operadore (id_operadore int, nombre text, apellido text, dni int, fecha_ingreso date, disponible boolean);
@@ -100,12 +107,10 @@ func createTables() {
     }
     defer db.Close()
 
-    fmt.Println("Tablas creadas exitosamente.")
+    fmt.println("tablas creadas exitosamente.")
 
 
-func crearPK() {
-
-func crearPK() {
+func crearpk() {
     db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
     if err != nil {
         log.Fatal(err)
@@ -113,76 +118,103 @@ func crearPK() {
     defer db.Close()
 
     
-    _, err = db.Exec(`
-        ALTER TABLE operadore ADD PRIMARY KEY (id_operadore);
-        -- si alguna tabla no tiene PK definida en la creación, agregala acá
-    `)
-    if err != nil {
-        log.Fatal(err)
-    }
-
-    fmt.Println("Claves primarias agregadas correctamente.")
+   _, err = db.Exec(`
+		alter table cliente add constraint cliente_pk primary key (id_cliente);
+		alter table operadore  add constraint operadore_pk primary key (id_operadore);
+		alter table cola_atalter tableencion  add constraint cola_atencion_pk primary key (id_cola_atencion);
+		alter table tramite  add constraint tramite_pk primary key (id_tramite);
+		alter table rendimiento_operadore  add constraint rendimiento_operadore_pk primary key (id_operadore, fecha_atencion);
+		alter table error  add constraint error_pk primary key (id_error);
+		alter table envio_email  add constraint envio_email_pk primary key (id_email);
+		alter table datos_de_prueba  add constraint datos_de_prueba_pk primary key (id_orden);
+	`)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.println("pks creadas exitosamente.")
 }
 
 
-}
-
-
-func crearFK() {
+func crearfk() {
 	db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
     if err != nil {
         log.Fatal(err)
     }
     defer db.Close()
 
-    _, err = db.Exec(`
-        ALTER TABLE cola_atencion
-            ADD CONSTRAINT fk_cliente FOREIGN KEY (id_cliente) REFERENCES cliente(id_cliente),
-            ADD CONSTRAINT fk_operadore FOREIGN KEY (id_operadore) REFERENCES operadore(id_operadore);
+   _, err = db.Exec(`
+		alter table cola_atencion add constraint fk_cola_cliente foreign key (id_cliente) references cliente(id_cliente) on delete cascade;
+		alter table cola_atencion add constraint fk_cola_operadore foreign key (id_operadore) references operadore(id_operadore) on delete set null;
 
-        ALTER TABLE tramite
-            ADD CONSTRAINT fk_cliente_tramite FOREIGN KEY (id_cliente) REFERENCES cliente(id_cliente),
-            ADD CONSTRAINT fk_cola_atencion FOREIGN KEY (id_cola_atencion) REFERENCES cola_atencion(id_cola_atencion);
-    `)
-    if err != nil {
-        log.Fatal(err)
-    }
+		alter table tramite add constraint fk_tramite_cliente foreign key (id_cliente) references cliente(id_cliente) on delete cascade;
+		alter table tramite add constraint fk_tramite_cola foreign key (id_cola_atencion) references cola_atencion(id_cola_atencion) on delete cascade;
 
-    fmt.Println("Claves foráneas agregadas correctamente.")
+		alter table rendimiento_operadore add constraint fk_rendimiento_operadore foreign key (id_operadore) references operadore(id_operadore) on delete cascade;
+
+		alter table error add constraint fk_error_cliente foreign key (id_cliente) references cliente(id_cliente) on delete set null;
+		alter table error add constraint fk_error_cola foreign key (id_cola_atencion) references cola_atencion(id_cola_atencion) on delete set null;
+		alter table error add constraint fk_error_tramite foreign key (id_tramite) references tramite(id_tramite) on delete set null;
+
+		alter table datos_de_prueba add constraint fk_dp_cliente foreign key (id_cliente) references cliente(id_cliente) on delete set null;
+		alter table datos_de_prueba add constraint fk_dp_cola foreign key (id_cola_atencion) references cola_atencion(id_cola_atencion) on delete set null;
+		alter table datos_de_prueba add constraint fk_dp_tramite foreign key (id_tramite) references tramite(id_tramite) on delete set null;
+	`)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.println("fks creadas exitosamente.")
 }
 
-}
-
-func eliminarPKsYFKs() {
+func eliminarpk() {
     db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
     if err != nil {
         log.Fatal(err)
     }
     defer db.Close()
 
-    _, err = db.Exec(`
-        ALTER TABLE cola_atencion
-            DROP CONSTRAINT IF EXISTS fk_cliente,
-            DROP CONSTRAINT IF EXISTS fk_operadore;
+   _, err = db.Exec(`
+		alter table cliente drop constraint cliente_pk restrict;
+		alter table operadore drop constraint operadore_pk restrict;
+		alter table cola_atencion drop constraint cola_atencion_pk restrict;
+		alter table tramite drop constraint tramite_pk restrict;
+		alter table rendimiento_operadore drop constraint rendimiento_operadore_pk restrict;
+		alter table error drop constraint error_pk restrict;
+		alter table envio_email drop constraint envio_email_pk restrict;
+		alter table datos_de_prueba drop constraint datos_de_prueba_pk restrict;
+	`)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("pks eliminadas.")
+}
 
-        ALTER TABLE tramite
-            DROP CONSTRAINT IF EXISTS fk_cliente_tramite,
-            DROP CONSTRAINT IF EXISTS fk_cola_atencion;
-
-        ALTER TABLE operadore DROP CONSTRAINT IF EXISTS operadore_pkey;
-        -- eliminá las PKs según los nombres que tenga tu base, o usá DROP CONSTRAINT con el nombre correcto
-    `)
+func eliminarfk() {
+    db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
     if err != nil {
         log.Fatal(err)
     }
-
-    fmt.Println("Claves primarias y foráneas eliminadas correctamente.")
+    defer db.Close()
+    _, err = db.Exec(`
+		alter table cola_atencion drop constraint fk_cola_cliente restrict;
+		alter table cola_atencion drop constraint fk_cola_operadore restrict;
+		alter table tramite drop constraint fk_tramite_cliente restrict;
+		alter table tramite drop constraint fk_tramite_cola restrict;
+		alter table rendimiento_operadore drop constraint fk_rendimiento_operadore restrict;
+		alter table error drop constraint fk_error_cliente restrict;
+		alter table error drop constraint fk_error_cola restrict;
+		alter table error drop constraint fk_error_tramite restrict;
+		alter table datos_de_prueba drop constraint fk_dp_cliente restrict;
+		alter table datos_de_prueba drop constraint fk_dp_cola restrict;
+		alter table datos_de_prueba drop constraint fk_dp_tramite restrict;
+	`)
+	if err != nil {
+		log.fatal(err)
+	}
+	fmt.println("fks eliminadas.")
 }
 
 
-
-
-func cargarDatos() {
+func cargardatos() {
 
     _, err = db.Exec(`insert into clientes (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (1, 'ken', 'thompson', 5153057, '1995-05-05', '15-2889-7948', 'ken@thompson.org');
                       insert into clientes (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (2, 'dennis', 'ritchie', 25610126, '1955-04-11', '15-7811-5045', 'dennis@ritchie.org');
@@ -239,23 +271,23 @@ func cargarDatos() {
     if err != nil {
         log.Fatal(err)
     }
-    fmt.Println("Tablas cargadas")
+    fmt.println("tablas cargadas")
 
 }
     
-    rows, err := db.Query(`select * from clientes`)
+    rows, err := db.query(`select * from clientes`)
         if err != nil {
-            log.Fatal(err)
+            log.fatal(err)
         }
         defer rows.Close()
         var c clientes
-        for rows.Next() {
+        for rows.next() {
             if err := rows.Scan(&c.nombre, &c.apellido, &c.dni, &c.fecha_nacimiento, &c.telefono,&c.email); err != nil {
-                log.Fatal(err)
+                log.fatal(err)
             }
-            fmt.Printf("%v %v %v\n", c.nombre, c.apellido, c.dni, c.fecha_nacimiento, c.telefono,c.email)
+            fmt.print("%v %v %v\n", c.nombre, c.apellido, c.dni, c.fecha_nacimiento, c.telefono,c.email)
         }
-        if err = rows.Err(); err != nil {
-            log.Fatal(err)
+        if err = rows.err(); err != nil {
+            log.fatal(err)
         }
                    
