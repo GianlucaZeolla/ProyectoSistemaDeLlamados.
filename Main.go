@@ -13,7 +13,7 @@ func main() {
 
          var opcion int
 
-         for opcion != 10 {
+         for opcion != 15 {
          	fmt.Println("elegi una opcion: ")
          	fmt.Println("1. crear BD")
          	fmt.Println("2. crear Tablas")
@@ -50,6 +50,16 @@ func main() {
          	        crearSP() 
          	        crearTriggers()
          	    case opcion == 7:
+         	        var idCliente int
+         	            fmt.Print("Ingrese el ID del cliente: ")
+         	            fmt.Scanf("%d", &idCliente)
+         	               resultado := ingresarLlamado(idCliente)
+         	              if resultado == -1 {
+         	              fmt.Println("No se pudo ingresar el llamado: ID de cliente no válido.")
+         	                } else {
+         	                  fmt.Printf("Llamado ingresado correctamente. ID de cola de atención: %d\n", resultado)
+         	             }
+         	        
          	    case opcion == 8:
          	    case opcion == 9:
          	    case opcion == 10:
@@ -58,10 +68,10 @@ func main() {
          	    case opcion == 13:
          	    case opcion == 14:
          	    case opcion == 15:
-         	         fmt.println("adios!")
+         	         fmt.Println("adios!")
          	         
          	    default:
-         	         fmt.println("la opcion ingresada no es valida, por favor ingrese otro numero")
+         	         fmt.Println("la opcion ingresada no es valida, por favor ingrese otro numero")
          	    
          		   
          	}
@@ -107,7 +117,9 @@ func createtables() {
     }
     defer db.Close()
 
-    fmt.println("tablas creadas exitosamente.")
+    fmt.Println("tablas creadas exitosamente.")
+
+   }
 
 
 func crearpk() {
@@ -119,7 +131,7 @@ func crearpk() {
 
     
    _, err = db.Exec(`
-		alter table cliente add constraint cliente_pk primary key (id_cliente);
+		alter table clientes add constraint cliente_pk primary key (id_cliente);
 		alter table operadore  add constraint operadore_pk primary key (id_operadore);
 		alter table cola_atalter tableencion  add constraint cola_atencion_pk primary key (id_cola_atencion);
 		alter table tramite  add constraint tramite_pk primary key (id_tramite);
@@ -131,7 +143,7 @@ func crearpk() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.println("pks creadas exitosamente.")
+	fmt.Println("pks creadas exitosamente.")
 }
 
 
@@ -162,7 +174,7 @@ func crearfk() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.println("fks creadas exitosamente.")
+	fmt.Println("fks creadas exitosamente.")
 }
 
 func eliminarpk() {
@@ -173,7 +185,7 @@ func eliminarpk() {
     defer db.Close()
 
    _, err = db.Exec(`
-		alter table cliente drop constraint cliente_pk restrict;
+		alter table clientes drop constraint cliente_pk restrict;
 		alter table operadore drop constraint operadore_pk restrict;
 		alter table cola_atencion drop constraint cola_atencion_pk restrict;
 		alter table tramite drop constraint tramite_pk restrict;
@@ -208,13 +220,18 @@ func eliminarfk() {
 		alter table datos_de_prueba drop constraint fk_dp_tramite restrict;
 	`)
 	if err != nil {
-		log.fatal(err)
+		log.Fatal(err)
 	}
-	fmt.println("fks eliminadas.")
+	fmt.Println("fks eliminadas.")
 }
 
 
 func cargardatos() {
+    db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer db.Close()
 
     _, err = db.Exec(`insert into clientes (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (1, 'ken', 'thompson', 5153057, '1995-05-05', '15-2889-7948', 'ken@thompson.org');
                       insert into clientes (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (2, 'dennis', 'ritchie', 25610126, '1955-04-11', '15-7811-5045', 'dennis@ritchie.org');
@@ -261,9 +278,9 @@ func cargardatos() {
                       insert into ordenes (id_orden, operacion, id_cola_atencion) values (21, 'fin llamado', 4);
                       insert into ordenes (id_orden, operacion, id_cola_atencion) values (22, 'fin llamado', 5);
 
-                      insert into operadores (id_operadore, nombre, apellido, dni, fecha_ingreso, disponible) values (1, 'wilhelm', 'steinitz', 5053058, '2018-05-14', true);
-                      insert into operadores (id_operadore, nombre, apellido, dni, fecha_ingreso, disponible) values (2, 'emanuel', 'lasker', 24610127, '2018-12-24', true);
-                      insert into operadores (id_operadore, nombre, apellido, dni, fecha_ingreso, disponible) values (3, 'jose raul', 'capablanca', 9068298, '2019-11-19', true);
+                      insert into operadore (id_operadore, nombre, apellido, dni, fecha_ingreso, disponible) values (1, 'wilhelm', 'steinitz', 5053058, '2018-05-14', true);
+                      insert into operadore (id_operadore, nombre, apellido, dni, fecha_ingreso, disponible) values (2, 'emanuel', 'lasker', 24610127, '2018-12-24', true);
+                      insert into operadore (id_operadore, nombre, apellido, dni, fecha_ingreso, disponible) values (3, 'jose raul', 'capablanca', 9068298, '2019-11-19', true);
                       
 
                       `)
@@ -271,23 +288,93 @@ func cargardatos() {
     if err != nil {
         log.Fatal(err)
     }
-    fmt.println("tablas cargadas")
+    fmt.Println("tablas cargadas")
 
 }
-    
-    rows, err := db.query(`select * from clientes`)
-        if err != nil {
-            log.fatal(err)
-        }
-        defer rows.Close()
-        var c clientes
-        for rows.next() {
-            if err := rows.Scan(&c.nombre, &c.apellido, &c.dni, &c.fecha_nacimiento, &c.telefono,&c.email); err != nil {
-                log.fatal(err)
-            }
-            fmt.print("%v %v %v\n", c.nombre, c.apellido, c.dni, c.fecha_nacimiento, c.telefono,c.email)
-        }
-        if err = rows.err(); err != nil {
-            log.fatal(err)
-        }
-                   
+
+crearSP() {
+	sp_ingresarLlamado()
+	
+	fmt.Println("Stored procedures creados.")
+}
+
+
+crearTriggers(){
+
+	fmt.Println("Triggers creados.")
+}
+
+func sp_ingresarLlamado() {
+	db, err := dbConnection()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	_, err = db.Exec(`
+	CREATE OR REPLACE FUNCTION ingresar_llamado(p_id_cliente INT)
+	RETURNS INT
+	LANGUAGE plpgsql
+	AS $$
+	DECLARE
+		v_id_cola_atencion INT;
+		v_cliente_existente INT;
+	BEGIN
+		SELECT COUNT(*) INTO v_cliente_existente
+		FROM cliente
+		WHERE id_cliente = p_id_cliente;
+
+		IF v_cliente_existente = 0 THEN
+			INSERT INTO error (
+				operacion,
+				id_cliente,
+				f_error,
+				motivo
+			)
+			VALUES (
+				'nuevo llamado',
+				p_id_cliente,
+				NOW(),
+				'id de cliente no válido'
+			);
+
+			RETURN -1;
+		END IF;
+
+		INSERT INTO cola_atencion (
+			id_cliente,
+			f_inicio_llamado,
+			estado
+		)
+		VALUES (
+			p_id_cliente,
+			NOW(),
+			'esperando'
+		)
+		RETURNING id_cola_atencion INTO v_id_cola_atencion;
+
+		RETURN v_id_cola_atencion;
+	END;
+	$$;
+	`)
+
+	if err != nil {
+		log.Fatal("Error creando SP ingresar_llamado:", err)
+	}
+}
+
+func ingresarLlamado(idCliente int) int {
+	db, err := dbConnection()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	var resultado int
+	err = db.QueryRow("SELECT ingresar_llamado($1)", idCliente).Scan(&resultado)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	return resultado
+}     
