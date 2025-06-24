@@ -207,3 +207,296 @@ CREATE TABLE envio_email (
 --    RETURN v_id_cola_atencion;
 --END;
 --$$;
+
+
+
+--2. Atender llamado
+
+CREATE OR REPLACE FUNCTION atender_llamado()
+RETURNS VOID
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_id_cola INT;
+    v_id_op INT;
+BEGIN
+    SELECT id_cola_atencion INTO v_id_cola
+      FROM cola_atencion
+      WHERE estado = 'esperando'
+      ORDER BY f_inicio_llamado
+      LIMIT 1;
+    IF v_id_cola IS NULL THEN
+        RAISE NOTICE 'no existe ningún llamado en espera';
+        RETURN;
+    END IF;
+
+    SELECT id_operadore INTO v_id_op
+      FROM operadore
+      WHERE disponible = TRUE
+      ORDER BY id_operadore LIMIT 1;
+    IF v_id_op IS NULL THEN
+        RAISE NOTICE 'no existe ningune operadore disponible';
+        RETURN;
+    END IF;
+
+    UPDATE cola_atencion
+      SET id_operadore = v_id_op,
+          f_inicio_atencion = NOW(),
+          estado = 'en linea'
+      WHERE id_cola_atencion = v_id_cola;
+
+    UPDATE operadore
+      SET disponible = FALSE
+      WHERE id_operadore = v_id_op;
+END;
+$$;
+
+--3 Desistir llamado
+
+CREATE OR REPLACE FUNCTION desistir_llamado(p_id_cola INT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_estado CHAR(15);
+    v_id_op INT;
+BEGIN
+    SELECT estado, id_operadore INTO v_estado, v_id_op
+      FROM cola_atencion WHERE id_cola_atencion = p_id_cola;
+    IF NOT FOUND THEN
+        INSERT INTO error (operacion, id_cola_atencion, f_error, motivo)
+        VALUES ('baja llamado', p_id_cola, NOW(), 'id de cola de atención no válido');
+        RETURN FALSE;
+    END IF;
+    IF v_estado NOT IN ('esperando','en linea') THEN
+        INSERT INTO error (operacion, id_cola_atencion, f_error, motivo)
+        VALUES ('baja llamado', p_id_cola, NOW(), 'el llamado no está en espera ni en línea');
+        RETURN FALSE;
+    END IF;
+
+    UPDATE cola_atencion
+      SET estado = 'desistido',
+          f_fin_atencion = CASE WHEN v_estado = 'en linea' THEN NOW() END
+      WHERE id_cola_atencion = p_id_cola;
+
+    IF v_estado = 'en linea' THEN
+        UPDATE operadore SET disponible = TRUE WHERE id_operadore = v_id_op;
+    END IF;
+
+    RETURN TRUE;
+END;
+$$;
+
+--4 Fin de llamado
+
+CREATE OR REPLACE FUNCTION fin_llamado(p_id_cola INT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_estado CHAR(15);
+    v_id_op INT;
+BEGIN
+    SELECT estado, id_operadore INTO v_estado, v_id_op
+      FROM cola_atencion WHERE id_cola_atencion = p_id_cola;
+    IF NOT FOUND THEN
+        INSERT INTO error (operacion, id_cola_atencion, f_error, motivo)
+        VALUES ('fin llamado', p_id_cola, NOW(), 'id de cola de atención no válido');
+        RETURN FALSE;
+    END IF;
+    IF v_estado <> 'en linea' THEN
+        INSERT INTO error (operacion, id_cola_atencion, f_error, motivo)
+        VALUES ('fin llamado', p_id_cola, NOW(), 'el llamado no está en línea');
+        RETURN FALSE;
+    END IF;
+
+    UPDATE cola_atencion
+      SET estado = 'finalizado',
+          f_fin_atencion = NOW()
+      WHERE id_cola_atencion = p_id_cola;
+
+    UPDATE operadore
+      SET disponible = TRUE
+      WHERE id_operadore = v_id_op;
+
+    RETURN TRUE;
+END;
+$$;
+
+-- 5 Alta de tramite
+
+CREATE OR REPLACE FUNCTION alta_tramite(
+    p_id_cola INT,
+    p_tipo CHAR(10),
+    p_descripcion TEXT
+)
+RETURNS INT
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_tipo TEXT := LOWER(TRIM(p_tipo));
+    v_id_cliente INT;
+    v_new INT;
+BEGIN
+    IF v_tipo NOT IN ('consulta','reclamo') THEN
+        INSERT INTO error (operacion, id_cola_atencion, f_error, motivo)
+        VALUES ('alta tramite', p_id_cola, NOW(), 'tipo de trámite no válido');
+        RETURN -1;
+    END IF;
+
+    SELECT id_cliente INTO v_id_cliente
+      FROM cola_atencion WHERE id_cola_atencion = p_id_cola;
+    IF NOT FOUND THEN
+        INSERT INTO error (operacion, id_cola_atencion, f_error, motivo)
+        VALUES ('alta tramite', p_id_cola, NOW(), 'id de cola de atención no válido');
+        RETURN -1;
+    END IF;
+
+    INSERT INTO tramite (
+      id_cliente,
+      id_cola_atencion,
+      tipo_tramite,
+      f_inicio_gestion,
+      descripcion,
+      estado
+    ) VALUES (
+      v_id_cliente, p_id_cola, v_tipo, NOW(), p_descripcion, 'iniciado'
+    ) RETURNING id_tramite INTO v_new;
+
+    RETURN v_new;
+END;
+$$;
+
+--6 Cierre de tramite
+
+CREATE OR REPLACE FUNCTION cierre_tramite(
+    p_id_tramite INT,
+    p_estado CHAR(15),
+    p_respuesta TEXT
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_estado TEXT := LOWER(TRIM(p_estado));
+BEGIN
+    IF v_estado NOT IN ('solucionado','rechazado') THEN
+        INSERT INTO error (operacion, id_tramite, f_error, motivo)
+        VALUES ('cierre tramite', p_id_tramite, NOW(), 'estado de cierre no válido');
+        RETURN FALSE;
+    END IF;
+
+    UPDATE tramite
+      SET estado = v_estado,
+          f_fin_gestion = NOW(),
+          respuesta = p_respuesta
+    WHERE id_tramite = p_id_tramite
+      AND estado = 'iniciado';
+
+    IF NOT FOUND THEN
+        INSERT INTO error (operacion, id_tramite, f_error, motivo)
+        VALUES ('cierre tramite', p_id_tramite, NOW(), 'id de trámite no válido o ya cerrado');
+        RETURN FALSE;
+    END IF;
+
+    RETURN TRUE;
+END;
+$$;
+
+
+
+--Triggers--
+
+--1 Actualizar rendimiento
+
+CREATE OR REPLACE FUNCTION actualizar_rendimiento()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_duracion INTERVAL;
+    v_fecha DATE := CURRENT_DATE;
+BEGIN
+    IF NEW.f_fin_atencion IS NOT NULL AND OLD.f_fin_atencion IS DISTINCT FROM NEW.f_fin_atencion THEN
+        v_duracion := NEW.f_fin_atencion - NEW.f_inicio_atencion;
+        INSERT INTO rendimiento_operadore (
+            id_operadore,
+            fecha_atencion,
+            duracion_total_atenciones,
+            cantidad_total_atenciones,
+            duracion_promedio_total_atenciones
+        ) VALUES (
+            NEW.id_operadore, v_fecha, v_duracion, 1, v_duracion
+        )
+        ON CONFLICT (id_operadore, fecha_atencion)
+        DO UPDATE SET
+            duracion_total_atenciones = rendimiento_operadore.duracion_total_atenciones + v_duracion,
+            cantidad_total_atenciones = rendimiento_operadore.cantidad_total_atenciones + 1,
+            duracion_promedio_total_atenciones = (
+                rendimiento_operadore.duracion_total_atenciones + v_duracion
+            ) / (rendimiento_operadore.cantidad_total_atenciones + 1);
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_actualizar_rendimiento
+AFTER UPDATE ON cola_atencion
+FOR EACH ROW
+EXECUTE FUNCTION actualizar_rendimiento();
+
+--Envio de mail en alta/cierre de tramite
+
+CREATE OR REPLACE FUNCTION trigger_envio_alta_tramite()
+RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO envio_email (
+        f_generacion,
+        email_cliente,
+        asunto,
+        cuerpo,
+        estado
+    )
+    SELECT NOW(), c.email, 'Skynet - nuevo trámite: '||NEW.id_tramite,
+           'Cliente '||c.nombre||' '||c.apellido||', trámite #'||NEW.id_tramite||
+           ', tipo: '||NEW.tipo_tramite||', iniciada a las '||NEW.f_inicio_gestion||
+           ', descripción: '||NEW.descripcion,
+           'pendiente'
+      FROM cliente c WHERE c.id_cliente = NEW.id_cliente;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_envio_alta_tramite
+AFTER INSERT ON tramite
+FOR EACH ROW
+EXECUTE FUNCTION trigger_envio_alta_tramite();
+
+
+CREATE OR REPLACE FUNCTION trigger_envio_cierre_tramite()
+RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO envio_email (
+        f_generacion,
+        email_cliente,
+        asunto,
+        cuerpo,
+        estado
+    )
+    SELECT NOW(), c.email, 'Skynet - cierre de trámite: '||NEW.id_tramite,
+           'Cliente '||c.nombre||' '||c.apellido||', trámite #'||NEW.id_tramite||
+           ', tipo: '||NEW.tipo_tramite||', iniciado: '||NEW.f_inicio_gestion||
+           ', finalizado: '||NEW.f_fin_gestion||
+           ', descripción: '||NEW.descripcion||', respuesta: '||NEW.respuesta||
+           ', estado final: '||NEW.estado,
+           'pendiente'
+      FROM cliente c WHERE c.id_cliente = NEW.id_cliente;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_envio_cierre_tramite
+AFTER UPDATE ON tramite
+FOR EACH ROW
+WHEN (NEW.estado <> OLD.estado)
+EXECUTE FUNCTION trigger_envio_cierre_tramite();
