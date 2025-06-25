@@ -185,250 +185,277 @@ create table datos_de_prueba(
     insert into operadore (id_operadore, nombre, apellido, dni, fecha_ingreso, disponible) values (3, 'jose raul', 'capablanca', 9068298, '2019-11-19', true);
 
 
---1. ingreso de llamado 
-                     
---CREATE OR REPLACE FUNCTION ingresar_llamado(p_id_cliente INT)
---RETURNS INT
---LANGUAGE plpgsql
---AS $$
---DECLARE
---    v_id_cola_atencion INT;
---    v_cliente_existente INT;
---BEGIN
-    -- Verificar si el cliente existe
---    SELECT COUNT(*) INTO v_cliente_existente
---    FROM clientes
---    WHERE id_cliente = p_id_cliente;
+create or replace function sp_ingresar_llamado(_id_cliente int)
+returns int as $$
 
---    IF v_cliente_existente = 0 THEN
-        -- Insertar error
---        INSERT INTO error (
---            operacion,
---            id_cliente,
---            f_error,
---            motivo
---        )
---        VALUES (
---            'nuevo llamado',
---            p_id_cliente,
---            NOW(),
---           'id de cliente no válido'
---        );
+declare
+	v_id_cola int;
+	aux record;
 
---        RETURN -1;
---    END IF;
+begin
+	-- verificar si el cliente existe
+	select id_cliente from cliente where id_cliente = _id_cliente into aux;
 
-    -- Insertar en cola_atencion
---    INSERT INTO cola_atencion (
---        id_cliente,
---        f_inicio_llamado,
---        estado
---    )
---    VALUES (
---        p_id_cliente,
---        NOW(),
---        'esperando'
---    )
---    RETURNING id_cola_atencion INTO v_id_cola_atencion;
+	if not found then
+		insert into error (
+			operacion, id_cliente, f_error, motivo
+		) values (
+			'nuevo llamado', _id_cliente, current_timestamp, '?id de cliente no válido'
+		);
+		return -1;
+	end if;
 
---    RETURN v_id_cola_atencion;
---END;
---$$;
+	-- insertar llamado en cola
+	insert into cola_atencion (
+		id_cliente, f_inicio_llamado, estado
+	) values (
+		_id_cliente, current_timestamp, 'en espera'
+	)
+	returning id_cola_atencion into v_id_cola;
+
+	return v_id_cola;
+
+end;
+
+$$ language plpgsql;
 
 
+create or replace function sp_desistir_llamado(_id_cola int)
+returns boolean as $$
 
---2. Atender llamado
+declare
+	aux record;
 
-CREATE OR REPLACE FUNCTION atender_llamado()
-RETURNS VOID
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    v_id_cola INT;
-    v_id_op INT;
-BEGIN
-    SELECT id_cola_atencion INTO v_id_cola
-      FROM cola_atencion
-      WHERE estado = 'esperando'
-      ORDER BY f_inicio_llamado
-      LIMIT 1;
-    IF v_id_cola IS NULL THEN
-        RAISE NOTICE 'no existe ningún llamado en espera';
-        RETURN;
-    END IF;
+begin
+	-- buscar estado actual y cliente
+	select estado, id_cliente from cola_atencion where id_cola_atencion = _id_cola into aux;
 
-    SELECT id_operadore INTO v_id_op
-      FROM operadore
-      WHERE disponible = TRUE
-      ORDER BY id_operadore LIMIT 1;
-    IF v_id_op IS NULL THEN
-        RAISE NOTICE 'no existe ningune operadore disponible';
-        RETURN;
-    END IF;
+	if not found then
+		insert into error (
+			operacion, id_cola_atencion, f_error, motivo
+		) values (
+			'baja llamado', _id_cola, current_timestamp, '?id de cola de atención no válido'
+		);
+		return false;
+	end if;
 
-    UPDATE cola_atencion
-      SET id_operadore = v_id_op,
-          f_inicio_atencion = NOW(),
-          estado = 'en linea'
-      WHERE id_cola_atencion = v_id_cola;
+	if aux.estado not in ('en espera', 'en linea') then
+		insert into error (
+			operacion, id_cliente, id_cola_atencion, f_error, motivo
+		) values (
+			'baja llamado', aux.id_cliente, _id_cola, current_timestamp,
+			'?el llamado no está en espera ni en línea'
+		);
+		return false;
+	end if;
 
-    UPDATE operadore
-      SET disponible = FALSE
-      WHERE id_operadore = v_id_op;
-END;
-$$;
+	update cola_atencion
+	set estado = 'desistido',
+		f_fin_atencion = case when aux.estado = 'en linea' then current_timestamp else f_fin_atencion end
+	where id_cola_atencion = _id_cola;
 
---3 Desistir llamado
+	return true;
 
-CREATE OR REPLACE FUNCTION desistir_llamado(p_id_cola INT)
-RETURNS BOOLEAN
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    v_estado CHAR(15);
-    v_id_op INT;
-BEGIN
-    SELECT estado, id_operadore INTO v_estado, v_id_op
-      FROM cola_atencion WHERE id_cola_atencion = p_id_cola;
-    IF NOT FOUND THEN
-        INSERT INTO error (operacion, id_cola_atencion, f_error, motivo)
-        VALUES ('baja llamado', p_id_cola, NOW(), 'id de cola de atención no válido');
-        RETURN FALSE;
-    END IF;
-    IF v_estado NOT IN ('esperando','en linea') THEN
-        INSERT INTO error (operacion, id_cola_atencion, f_error, motivo)
-        VALUES ('baja llamado', p_id_cola, NOW(), 'el llamado no está en espera ni en línea');
-        RETURN FALSE;
-    END IF;
+end;
 
-    UPDATE cola_atencion
-      SET estado = 'desistido',
-          f_fin_atencion = CASE WHEN v_estado = 'en linea' THEN NOW() END
-      WHERE id_cola_atencion = p_id_cola;
+$$ language plpgsql;
 
-    IF v_estado = 'en linea' THEN
-        UPDATE operadore SET disponible = TRUE WHERE id_operadore = v_id_op;
-    END IF;
+create or replace function sp_atender_llamado()
+returns boolean as $$
 
-    RETURN TRUE;
-END;
-$$;
+declare
+	aux_cola record;
+	aux_op record;
 
---4 Fin de llamado
+begin
+	-- obtener primer llamado en espera
+	select * from cola_atencion
+	where estado = 'en espera'
+	order by f_inicio_llamado
+	limit 1
+	into aux_cola;
 
-CREATE OR REPLACE FUNCTION fin_llamado(p_id_cola INT)
-RETURNS BOOLEAN
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    v_estado CHAR(15);
-    v_id_op INT;
-BEGIN
-    SELECT estado, id_operadore INTO v_estado, v_id_op
-      FROM cola_atencion WHERE id_cola_atencion = p_id_cola;
-    IF NOT FOUND THEN
-        INSERT INTO error (operacion, id_cola_atencion, f_error, motivo)
-        VALUES ('fin llamado', p_id_cola, NOW(), 'id de cola de atención no válido');
-        RETURN FALSE;
-    END IF;
-    IF v_estado <> 'en linea' THEN
-        INSERT INTO error (operacion, id_cola_atencion, f_error, motivo)
-        VALUES ('fin llamado', p_id_cola, NOW(), 'el llamado no está en línea');
-        RETURN FALSE;
-    END IF;
+	if not found then
+		insert into error (
+			operacion, f_error, motivo
+		) values (
+			'atencion llamado', current_timestamp, '?no existe ningún llamado en espera'
+		);
+		return false;
+	end if;
 
-    UPDATE cola_atencion
-      SET estado = 'finalizado',
-          f_fin_atencion = NOW()
-      WHERE id_cola_atencion = p_id_cola;
+	-- obtener operadore disponible
+	select * from operadore
+	where disponible = true
+	limit 1
+	into aux_op;
 
-    UPDATE operadore
-      SET disponible = TRUE
-      WHERE id_operadore = v_id_op;
+	if not found then
+		insert into error (
+			operacion, id_cliente, id_cola_atencion, f_error, motivo
+		) values (
+			'atencion llamado', aux_cola.id_cliente, aux_cola.id_cola_atencion,
+			current_timestamp, '?no existe ningune operadore disponible'
+		);
+		return false;
+	end if;
 
-    RETURN TRUE;
-END;
-$$;
+	-- actualizar operadore
+	update operadore
+	set disponible = false
+	where id_operadore = aux_op.id_operadore;
 
--- 5 Alta de tramite
+	-- actualizar llamado
+	update cola_atencion
+	set id_operadore = aux_op.id_operadore,
+		f_inicio_atencion = current_timestamp,
+		estado = 'en linea'
+	where id_cola_atencion = aux_cola.id_cola_atencion;
 
-CREATE OR REPLACE FUNCTION alta_tramite(
-    p_id_cola INT,
-    p_tipo CHAR(10),
-    p_descripcion TEXT
-)
-RETURNS INT
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    v_tipo TEXT := LOWER(TRIM(p_tipo));
-    v_id_cliente INT;
-    v_new INT;
-BEGIN
-    IF v_tipo NOT IN ('consulta','reclamo') THEN
-        INSERT INTO error (operacion, id_cola_atencion, f_error, motivo)
-        VALUES ('alta tramite', p_id_cola, NOW(), 'tipo de trámite no válido');
-        RETURN -1;
-    END IF;
+	return true;
 
-    SELECT id_cliente INTO v_id_cliente
-      FROM cola_atencion WHERE id_cola_atencion = p_id_cola;
-    IF NOT FOUND THEN
-        INSERT INTO error (operacion, id_cola_atencion, f_error, motivo)
-        VALUES ('alta tramite', p_id_cola, NOW(), 'id de cola de atención no válido');
-        RETURN -1;
-    END IF;
+end;
 
-    INSERT INTO tramite (
-      id_cliente,
-      id_cola_atencion,
-      tipo_tramite,
-      f_inicio_gestion,
-      descripcion,
-      estado
-    ) VALUES (
-      v_id_cliente, p_id_cola, v_tipo, NOW(), p_descripcion, 'iniciado'
-    ) RETURNING id_tramite INTO v_new;
+$$ language plpgsql;
 
-    RETURN v_new;
-END;
-$$;
+create or replace function sp_finalizar_llamado(_id_cola int)
+returns boolean as $$
 
---6 Cierre de tramite
+declare
+	aux record;
 
-CREATE OR REPLACE FUNCTION cierre_tramite(
-    p_id_tramite INT,
-    p_estado CHAR(15),
-    p_respuesta TEXT
-)
-RETURNS BOOLEAN
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    v_estado TEXT := LOWER(TRIM(p_estado));
-BEGIN
-    IF v_estado NOT IN ('solucionado','rechazado') THEN
-        INSERT INTO error (operacion, id_tramite, f_error, motivo)
-        VALUES ('cierre tramite', p_id_tramite, NOW(), 'estado de cierre no válido');
-        RETURN FALSE;
-    END IF;
+begin
+	select estado, id_cliente from cola_atencion where id_cola_atencion = _id_cola into aux;
 
-    UPDATE tramite
-      SET estado = v_estado,
-          f_fin_gestion = NOW(),
-          respuesta = p_respuesta
-    WHERE id_tramite = p_id_tramite
-      AND estado = 'iniciado';
+	if not found then
+		insert into error (
+			operacion, id_cola_atencion, f_error, motivo
+		) values (
+			'fin llamado', _id_cola, current_timestamp, '?id de cola de atención no válido'
+		);
+		return false;
+	end if;
 
-    IF NOT FOUND THEN
-        INSERT INTO error (operacion, id_tramite, f_error, motivo)
-        VALUES ('cierre tramite', p_id_tramite, NOW(), 'id de trámite no válido o ya cerrado');
-        RETURN FALSE;
-    END IF;
+	if aux.estado <> 'en linea' then
+		insert into error (
+			operacion, id_cliente, id_cola_atencion, f_error, motivo
+		) values (
+			'fin llamado', aux.id_cliente, _id_cola, current_timestamp,
+			'?el llamado no está en línea'
+		);
+		return false;
+	end if;
 
-    RETURN TRUE;
-END;
-$$;
+	update cola_atencion
+	set estado = 'finalizado',
+		f_fin_atencion = current_timestamp
+	where id_cola_atencion = _id_cola;
+
+	return true;
+
+end;
+
+$$ language plpgsql;
+
+create or replace function sp_alta_tramite(_id_cola int, _tipo char(10), _descripcion text)
+returns int as $$
+
+declare
+	aux record;
+	v_id_tramite int;
+
+begin
+	if _tipo not in ('consulta', 'reclamo') then
+		insert into error (
+			operacion, id_cola_atencion, tipo_tramite, f_error, motivo
+		) values (
+			'alta tramite', _id_cola, _tipo, current_timestamp,
+			'?tipo de trámite no válido'
+		);
+		return -1;
+	end if;
+
+	select id_cliente, estado from cola_atencion
+	where id_cola_atencion = _id_cola
+	into aux;
+
+	if not found or aux.estado = 'en espera' then
+		insert into error (
+			operacion, id_cola_atencion, tipo_tramite, f_error, motivo
+		) values (
+			'alta tramite', _id_cola, _tipo, current_timestamp,
+			'?id de cola de atención no válido'
+		);
+		return -1;
+	end if;
+
+	insert into tramite (
+		id_cliente, id_cola_atencion, tipo_tramite,
+		f_inicio_gestion, descripcion, estado
+	) values (
+		aux.id_cliente, _id_cola, _tipo,
+		current_timestamp, _descripcion, 'iniciado'
+	)
+	returning id_tramite into v_id_tramite;
+
+	return v_id_tramite;
+
+end;
+
+$$ language plpgsql;
+
+create or replace function sp_cerrar_tramite(_id_tramite int, _estado_cierre char(15), _respuesta text)
+returns boolean as $$
+
+declare
+	aux record;
+
+begin
+	if _estado_cierre not in ('solucionado', 'rechazado') then
+		insert into error (
+			operacion, id_tramite, estado_cierre_tramite, f_error, motivo
+		) values (
+			'cierre tramite', _id_tramite, _estado_cierre, current_timestamp,
+			'?estado de cierre no válido'
+		);
+		return false;
+	end if;
+
+	select estado, id_cliente, id_cola_atencion from tramite
+	where id_tramite = _id_tramite
+	into aux;
+
+	if not found then
+		insert into error (
+			operacion, id_tramite, estado_cierre_tramite, f_error, motivo
+		) values (
+			'cierre tramite', _id_tramite, _estado_cierre, current_timestamp,
+			'?id de trámite no válido'
+		);
+		return false;
+	end if;
+
+	if aux.estado <> 'iniciado' then
+		insert into error (
+			operacion, id_tramite, estado_cierre_tramite, f_error, motivo
+		) values (
+			'cierre tramite', _id_tramite, _estado_cierre, current_timestamp,
+			'?el trámite se encuentra cerrado'
+		);
+		return false;
+	end if;
+
+	update tramite
+	set f_fin_gestion = current_timestamp,
+		estado = _estado_cierre,
+		respuesta = _respuesta
+	where id_tramite = _id_tramite;
+
+	return true;
+
+end;
+
+$$ language plpgsql;
 
 
 
