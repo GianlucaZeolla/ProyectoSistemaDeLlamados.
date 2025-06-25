@@ -72,16 +72,11 @@ func main() {
          	         
          	    default:
          	         fmt.Println("la opcion ingresada no es valida, por favor ingrese otro numero")
-         	    
-         		   
+     	            		   
          	}
-
-
-
          
          }
-
-         
+        
 func dbConnection()(*sql.DB, error){		//conexion a la base de datos
     db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
 	if err != nil{
@@ -90,16 +85,23 @@ func dbConnection()(*sql.DB, error){		//conexion a la base de datos
 	return db, nil
 }
 
+
 func crearDB() {
+	db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=postgres sslmode=disable")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
 
-    db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
-    if err != nil {
-        log.Fatal(err)
-    }
-    
-    defer db.Close()
+	_, err = db.Exec(`drop database if exists deantueno_fernandez_saibur_zeolla_db2;
+					  create database deantueno_fernandez_saibur_zeolla_db2;`)
+	if err != nil {
+		log.Fatal(err)
+	}
 
+	fmt.Println("Base de datos creada exitosamente")
 }
+
 
 func createtables() {
 
