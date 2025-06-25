@@ -184,6 +184,8 @@ create table datos_de_prueba(
     insert into operadore (id_operadore, nombre, apellido, dni, fecha_ingreso, disponible) values (2, 'emanuel', 'lasker', 24610127, '2018-12-24', true);
     insert into operadore (id_operadore, nombre, apellido, dni, fecha_ingreso, disponible) values (3, 'jose raul', 'capablanca', 9068298, '2019-11-19', true);
 
+-------------------------------------------------------------------
+-- stored procedures--
 
 create or replace function sp_ingresar_llamado(_id_cliente int)
 returns int as $$
@@ -219,7 +221,7 @@ end;
 
 $$ language plpgsql;
 
-
+-------------------------------------------------------------------
 create or replace function sp_desistir_llamado(_id_cola int)
 returns boolean as $$
 
@@ -260,6 +262,7 @@ end;
 
 $$ language plpgsql;
 
+-------------------------------------------------------------------
 create or replace function sp_atender_llamado()
 returns boolean as $$
 
@@ -318,6 +321,7 @@ end;
 
 $$ language plpgsql;
 
+-------------------------------------------------------------------
 create or replace function sp_finalizar_llamado(_id_cola int)
 returns boolean as $$
 
@@ -357,6 +361,7 @@ end;
 
 $$ language plpgsql;
 
+-------------------------------------------------------------------
 create or replace function sp_alta_tramite(_id_cola int, _tipo char(10), _descripcion text)
 returns int as $$
 
@@ -404,6 +409,7 @@ end;
 
 $$ language plpgsql;
 
+-------------------------------------------------------------------
 create or replace function sp_cerrar_tramite(_id_tramite int, _estado_cierre char(15), _respuesta text)
 returns boolean as $$
 
@@ -457,100 +463,174 @@ end;
 
 $$ language plpgsql;
 
+-------------------------------------------------------------------
+-- triggers--
 
+create or replace function fn_tr_alta_tramite()
+returns trigger as $$
 
---Triggers--
+declare
+	aux_cliente record;
 
---1 Actualizar rendimiento
+begin
+	select * from cliente
+	where id_cliente = new.id_cliente
+	into aux_cliente;
 
-CREATE OR REPLACE FUNCTION actualizar_rendimiento()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    v_duracion INTERVAL;
-    v_fecha DATE := CURRENT_DATE;
-BEGIN
-    IF NEW.f_fin_atencion IS NOT NULL AND OLD.f_fin_atencion IS DISTINCT FROM NEW.f_fin_atencion THEN
-        v_duracion := NEW.f_fin_atencion - NEW.f_inicio_atencion;
-        INSERT INTO rendimiento_operadore (
-            id_operadore,
-            fecha_atencion,
-            duracion_total_atenciones,
-            cantidad_total_atenciones,
-            duracion_promedio_total_atenciones
-        ) VALUES (
-            NEW.id_operadore, v_fecha, v_duracion, 1, v_duracion
-        )
-        ON CONFLICT (id_operadore, fecha_atencion)
-        DO UPDATE SET
-            duracion_total_atenciones = rendimiento_operadore.duracion_total_atenciones + v_duracion,
-            cantidad_total_atenciones = rendimiento_operadore.cantidad_total_atenciones + 1,
-            duracion_promedio_total_atenciones = (
-                rendimiento_operadore.duracion_total_atenciones + v_duracion
-            ) / (rendimiento_operadore.cantidad_total_atenciones + 1);
-    END IF;
-    RETURN NEW;
-END;
-$$;
+	insert into envio_email (
+		f_generacion,
+		email_cliente,
+		asunto,
+		cuerpo,
+		estado
+	) values (
+		current_timestamp,
+		aux_cliente.email,
+		'skynet - nuevo trámite: ' || new.id_tramite,
+		'cliente: ' || aux_cliente.nombre || ' ' || aux_cliente.apellido || E'\n' ||
+		'tipo: ' || new.tipo_tramite || E'\n' ||
+		'inicio: ' || new.f_inicio_gestion || E'\n' ||
+		'descripción: ' || new.descripcion,
+		'pendiente'
+	);
 
-CREATE TRIGGER trg_actualizar_rendimiento
-AFTER UPDATE ON cola_atencion
-FOR EACH ROW
-EXECUTE FUNCTION actualizar_rendimiento();
+	return new;
+end;
 
---Envio de mail en alta/cierre de tramite
+$$ language plpgsql;
 
-CREATE OR REPLACE FUNCTION trigger_envio_alta_tramite()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
-BEGIN
-    INSERT INTO envio_email (
-        f_generacion,
-        email_cliente,
-        asunto,
-        cuerpo,
-        estado
-    )
-    SELECT NOW(), c.email, 'Skynet - nuevo trámite: '||NEW.id_tramite,
-           'Cliente '||c.nombre||' '||c.apellido||', trámite #'||NEW.id_tramite||
-           ', tipo: '||NEW.tipo_tramite||', iniciada a las '||NEW.f_inicio_gestion||
-           ', descripción: '||NEW.descripcion,
-           'pendiente'
-      FROM cliente c WHERE c.id_cliente = NEW.id_cliente;
-    RETURN NEW;
-END;
-$$;
+create trigger tr_alta_tramite
+after insert on tramite
+for each row
+execute function fn_tr_alta_tramite();
 
-CREATE TRIGGER trg_envio_alta_tramite
-AFTER INSERT ON tramite
-FOR EACH ROW
-EXECUTE FUNCTION trigger_envio_alta_tramite();
+-------------------------------------------------------------------
+create or replace function fn_tr_cierre_tramite()
+returns trigger as $$
 
+declare
+	aux_cliente record;
 
-CREATE OR REPLACE FUNCTION trigger_envio_cierre_tramite()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
-BEGIN
-    INSERT INTO envio_email (
-        f_generacion,
-        email_cliente,
-        asunto,
-        cuerpo,
-        estado
-    )
-    SELECT NOW(), c.email, 'Skynet - cierre de trámite: '||NEW.id_tramite,
-           'Cliente '||c.nombre||' '||c.apellido||', trámite #'||NEW.id_tramite||
-           ', tipo: '||NEW.tipo_tramite||', iniciado: '||NEW.f_inicio_gestion||
-           ', finalizado: '||NEW.f_fin_gestion||
-           ', descripción: '||NEW.descripcion||', respuesta: '||NEW.respuesta||
-           ', estado final: '||NEW.estado,
-           'pendiente'
-      FROM cliente c WHERE c.id_cliente = NEW.id_cliente;
-    RETURN NEW;
-END;
-$$;
+begin
+	select * from cliente
+	where id_cliente = new.id_cliente
+	into aux_cliente;
 
-CREATE TRIGGER trg_envio_cierre_tramite
-AFTER UPDATE ON tramite
-FOR EACH ROW
-WHEN (NEW.estado <> OLD.estado)
-EXECUTE FUNCTION trigger_envio_cierre_tramite();
+	insert into envio_email (
+		f_generacion,
+		email_cliente,
+		asunto,
+		cuerpo,
+		estado
+	) values (
+		current_timestamp,
+		aux_cliente.email,
+		'skynet - cierre de trámite: ' || new.id_tramite,
+		'cliente: ' || aux_cliente.nombre || ' ' || aux_cliente.apellido || E'\n' ||
+		'tipo: ' || new.tipo_tramite || E'\n' ||
+		'inicio: ' || new.f_inicio_gestion || E'\n' ||
+		'fin: ' || new.f_fin_gestion || E'\n' ||
+		'descripción: ' || new.descripcion || E'\n' ||
+		'estado: ' || new.estado || E'\n' ||
+		'respuesta: ' || new.respuesta,
+		'pendiente'
+	);
+
+	return new;
+end;
+
+$$ language plpgsql;
+
+create trigger tr_cierre_tramite
+after update on tramite
+for each row
+when (old.estado = 'iniciado' and new.estado in ('solucionado', 'rechazado'))
+execute function fn_tr_cierre_tramite();
+
+-------------------------------------------------------------------
+create or replace function fn_tr_rendimiento_operadore()
+returns trigger as $$
+
+declare
+	v_fecha date := current_date;
+	v_duracion interval;
+	aux record;
+
+begin
+	if new.id_operadore is null then
+		return new;
+	end if;
+
+	v_duracion := new.f_fin_atencion - new.f_inicio_atencion;
+
+	select * from rendimiento_operadore
+	where id_operadore = new.id_operadore
+	  and fecha_atencion = v_fecha
+	into aux;
+
+	if not found then
+		insert into rendimiento_operadore (
+			id_operadore, fecha_atencion,
+			duracion_total_atenciones, cantidad_total_atenciones,
+			duracion_promedio_total_atenciones,
+			duracion_atenciones_finalizadas, cantidad_atenciones_finalizadas,
+			duracion_promedio_atenciones_finalizadas,
+			duracion_atenciones_desistidas, cantidad_atenciones_desistidas,
+			duracion_promedio_atenciones_desistidas
+		) values (
+			new.id_operadore, v_fecha,
+			v_duracion, 1, v_duracion,
+			case when new.estado = 'finalizado' then v_duracion else interval '0' end,
+			case when new.estado = 'finalizado' then 1 else 0 end,
+			case when new.estado = 'finalizado' then v_duracion else null end,
+			case when new.estado = 'desistido' then v_duracion else interval '0' end,
+			case when new.estado = 'desistido' then 1 else 0 end,
+			case when new.estado = 'desistido' then v_duracion else null end
+		);
+	else
+		update rendimiento_operadore
+		set
+			duracion_total_atenciones = aux.duracion_total_atenciones + v_duracion,
+			cantidad_total_atenciones = aux.cantidad_total_atenciones + 1,
+			duracion_promedio_total_atenciones =
+				(aux.duracion_total_atenciones + v_duracion) / (aux.cantidad_total_atenciones + 1),
+			duracion_atenciones_finalizadas = case
+				when new.estado = 'finalizado' then aux.duracion_atenciones_finalizadas + v_duracion
+				else aux.duracion_atenciones_finalizadas
+			end,
+			cantidad_atenciones_finalizadas = case
+				when new.estado = 'finalizado' then aux.cantidad_atenciones_finalizadas + 1
+				else aux.cantidad_atenciones_finalizadas
+			end,
+			duracion_promedio_atenciones_finalizadas = case
+				when new.estado = 'finalizado' then
+					(aux.duracion_atenciones_finalizadas + v_duracion) / (aux.cantidad_atenciones_finalizadas + 1)
+				else aux.duracion_promedio_atenciones_finalizadas
+			end,
+			duracion_atenciones_desistidas = case
+				when new.estado = 'desistido' then aux.duracion_atenciones_desistidas + v_duracion
+				else aux.duracion_atenciones_desistidas
+			end,
+			cantidad_atenciones_desistidas = case
+				when new.estado = 'desistido' then aux.cantidad_atenciones_desistidas + 1
+				else aux.cantidad_atenciones_desistidas
+			end,
+			duracion_promedio_atenciones_desistidas = case
+				when new.estado = 'desistido' then
+					(aux.duracion_atenciones_desistidas + v_duracion) / (aux.cantidad_atenciones_desistidas + 1)
+				else aux.duracion_promedio_atenciones_desistidas
+			end
+		where id_operadore = new.id_operadore
+		  and fecha_atencion = v_fecha;
+	end if;
+
+	return new;
+end;
+
+$$ language plpgsql;
+
+create trigger tr_rendimiento_operadore
+after update on cola_atencion
+for each row
+when (new.estado in ('finalizado', 'desistido') and old.estado <> new.estado)
+execute function fn_tr_rendimiento_operadore();
