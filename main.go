@@ -60,11 +60,65 @@ func main() {
          	                  fmt.Printf("Llamado ingresado correctamente. ID de cola de atención: %d\n", resultado)
          	             }
          	        
-         	    case opcion == 8:
+         	   case opcion == 8:
+         	        fmt.Print("Ingrese ID de cola de atención a desistir: ")
+         	        fmt.Scanf("%d", &idCola)
+         	        resultadoBool := desistirLlamado(idCola)
+         	        if resultadoBool {
+         	            fmt.Println("✅ Llamado desistido.")
+         	        } else {
+         	            fmt.Println("❌ No se pudo desistir el llamado. Ver tabla error.")
+         	        }
+         	    
          	    case opcion == 9:
+         	        resultado := atenderLlamado()
+         	        if resultado {
+         	            fmt.Println("✅ Llamado atendido.")
+         	        } else {
+         	            fmt.Println("❌ No se pudo atender el llamado. Ver tabla error.")
+         	        }
+         	    
          	    case opcion == 10:
+         	        var idCola int
+         	        var tipo, descripcion string
+         	        fmt.Print("Ingrese ID de cola de atención: ")
+         	        fmt.Scanf("%d", &idCola)
+         	        fmt.Print("Ingrese tipo de trámite (consulta/reclamo): ")
+         	        fmt.Scanf("%s", &tipo)
+         	        fmt.Print("Ingrese descripción del trámite: ")
+         	        fmt.Scanf(" %[^\n]", &descripcion)
+         	        idTramite := altaTramite(idCola, tipo, descripcion)
+         	        if idTramite != -1 {
+         	            fmt.Println("✅ Trámite creado con ID:", idTramite)
+         	        } else {
+         	            fmt.Println("❌ No se pudo crear el trámite. Ver tabla error.")
+         	        }
+         	    
          	    case opcion == 11:
+         	        fmt.Print("Ingrese ID de cola de atención a finalizar: ")
+         	        fmt.Scanf("%d", &idCola)
+         	        resultado := finalizarLlamado(idCola)
+         	        if resultado {
+         	            fmt.Println("✅ Llamado finalizado.")
+         	        } else {
+         	            fmt.Println("❌ No se pudo finalizar el llamado. Ver tabla error.")
+         	        }
+         	    
          	    case opcion == 12:
+         	        var idTramite int
+         	        var estado, respuesta string
+         	        fmt.Print("Ingrese ID del trámite: ")
+         	        fmt.Scanf("%d", &idTramite)
+         	        fmt.Print("Ingrese estado de cierre (solucionado/rechazado): ")
+         	        fmt.Scanf("%s", &estado)
+         	        fmt.Print("Ingrese respuesta: ")
+         	        fmt.Scanf(" %[^\n]", &respuesta)
+         	        resultado := cerrarTramite(idTramite, estado, respuesta)
+         	        if resultado {
+         	            fmt.Println("✅ Trámite cerrado.")
+         	        } else {
+         	            fmt.Println("❌ No se pudo cerrar el trámite. Ver tabla error.")
+         	        }
          	    case opcion == 13:
          	    case opcion == 14:
          	    case opcion == 15:
@@ -314,54 +368,38 @@ func sp_ingresarLlamado() {
 	defer db.Close()
 
 	_, err = db.Exec(`
-	CREATE OR REPLACE FUNCTION ingresar_llamado(p_id_cliente INT)
-	RETURNS INT
-	LANGUAGE plpgsql
-	AS $$
-	DECLARE
-		v_id_cola_atencion INT;
-		v_cliente_existente INT;
-	BEGIN
-		SELECT COUNT(*) INTO v_cliente_existente
-		FROM cliente
-		WHERE id_cliente = p_id_cliente;
 
-		IF v_cliente_existente = 0 THEN
-			INSERT INTO error (
-				operacion,
-				id_cliente,
-				f_error,
-				motivo
-			)
-			VALUES (
-				'nuevo llamado',
-				p_id_cliente,
-				NOW(),
-				'id de cliente no valido'
+	create or replace function sp_ingresar_llamado(_id_cliente int)
+	returns int as $$
+	declare
+		v_id_cola int;
+		aux record;
+	begin
+		select id_cliente from cliente where id_cliente = _id_cliente into aux;
+
+		if not found then
+			insert into error (
+				operacion, id_cliente, f_error, motivo
+			) values (
+				'nuevo llamado', _id_cliente, current_timestamp, '?id de cliente no válido'
 			);
+			return -1;
+		end if;
 
-			RETURN -1;
-		END IF;
-
-		INSERT INTO cola_atencion (
-			id_cliente,
-			f_inicio_llamado,
-			estado
+		insert into cola_atencion (
+			id_cliente, f_inicio_llamado, estado
+		) values (
+			_id_cliente, current_timestamp, 'en espera'
 		)
-		VALUES (
-			p_id_cliente,
-			NOW(),
-			'esperando'
-		)
-		RETURNING id_cola_atencion INTO v_id_cola_atencion;
+		returning id_cola_atencion into v_id_cola;
 
-		RETURN v_id_cola_atencion;
-	END;
-	$$;
+		return v_id_cola;
+	end;
+	$$ language plpgsql;
+
 	`)
-
 	if err != nil {
-		log.Fatal("Error creando SP ingresar_llamado:", err)
+		log.Fatal("Error creando SP sp_ingresar_llamado:", err)
 	}
 }
 
@@ -373,10 +411,85 @@ func ingresarLlamado(idCliente int) int {
 	defer db.Close()
 
 	var resultado int
-	err = db.QueryRow("SELECT ingresar_llamado($1)", idCliente).Scan(&resultado)
+	err = db.QueryRow("SELECT sp_ingresar_llamado($1)", idCliente).Scan(&resultado)
 	if err != nil {
-		log.Fatal(err)
+		log.Fatal("Error al ejecutar sp_ingresar_llamado:", err)
 	}
 
 	return resultado
-}     
+}
+
+func desistirLlamado(idCola int) bool {
+	db, err := dbConnection()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	var resultado bool
+	err = db.QueryRow("select sp_desistir_llamado($1)", idCola).Scan(&resultado)
+	if err != nil {
+		log.Fatal("Error al ejecutar SP:", err)
+	}
+	return resultado
+}
+
+func atenderLlamado() bool {
+	db, err := dbConnection()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	var resultado bool
+	err = db.QueryRow("select sp_atender_llamado()").Scan(&resultado)
+	if err != nil {
+		log.Fatal("Error al ejecutar SP:", err)
+	}
+	return resultado
+}
+
+func altaTramite(idCola int, tipo string, descripcion string) int {
+	db, err := dbConnection()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	var idTramite int
+	err = db.QueryRow("select sp_alta_tramite($1, $2, $3)", idCola, tipo, descripcion).Scan(&idTramite)
+	if err != nil {
+		log.Fatal("Error al ejecutar SP:", err)
+	}
+	return idTramite
+}
+
+func finalizarLlamado(idCola int) bool {
+	db, err := dbConnection()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	var resultado bool
+	err = db.QueryRow("select sp_finalizar_llamado($1)", idCola).Scan(&resultado)
+	if err != nil {
+		log.Fatal("Error al ejecutar SP:", err)
+	}
+	return resultado
+}
+
+func cerrarTramite(idTramite int, estado string, respuesta string) bool {
+	db, err := dbConnection()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	var resultado bool
+	err = db.QueryRow("select sp_cerrar_tramite($1, $2, $3)", idTramite, estado, respuesta).Scan(&resultado)
+	if err != nil {
+		log.Fatal("Error al ejecutar SP:", err)
+	}
+	return resultado
+}
