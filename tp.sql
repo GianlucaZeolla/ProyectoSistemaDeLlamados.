@@ -634,3 +634,89 @@ after update on cola_atencion
 for each row
 when (new.estado in ('finalizado', 'desistido') and old.estado <> new.estado)
 execute function fn_tr_rendimiento_operadore();
+
+
+
+----------------------------------------------------------------
+create or replace function enviarEmailACliente()
+returns boolean as $$
+
+declare 
+    v_email record;
+	v_actualizado boolean := false;
+
+begin
+
+  
+   begin
+      for v_email in 
+	  select id_email, email_cliente,asunto, cuerpo
+	  from envio_email
+	  where estado = 'pendiente'
+	  for update skip locked
+
+	    loop
+         raise notice 'enviando email a %', v_email.email_cliente;
+         update envio_email
+         set estado = 'enviado',
+         f_envio = current_timestamp
+         where id_email = v_email.id_email;
+         v_actualizado :=true;
+
+        end loop;
+
+
+		return v_actualizado;
+
+	exception 
+
+	  when others then
+	  	inserto into error (
+
+			  operacion, f_error,motivo
+
+		  ) values (
+
+			  'envio de emails', current_timestamp,
+			  'error al procesar emails: ' || sqlerrm
+		  );
+		  return false;
+	end;
+end;
+
+$$ lenguage plpgsql;
+	     
+
+
+
+		 
+
+	    	
+
+     
+
+  
+
+
+
+
+
+	 
+
+
+
+
+
+
+
+
+
+end_loop;
+
+
+
+
+
+
+
+
