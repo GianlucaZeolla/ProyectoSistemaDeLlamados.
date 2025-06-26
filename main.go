@@ -493,3 +493,73 @@ func cerrarTramite(idTramite int, estado string, respuesta string) bool {
 	}
 	return resultado
 }
+
+func enviarEmailAClientes() {
+	db, err :=dbConnection()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	tx, err := db.Begin()
+	if err != nil {
+		log.Printf("Error al iniciar la transaccion: ", err)
+		return
+	}
+	defer tx.Rollback()
+
+	rows, err := tx.Query('
+		select id_email, email_cliente, asunto, cuerpo, estado
+		from envio_email
+		where estado = 'pendiente'
+		for update skip locked
+	')
+	if err !=nil {
+		log.Printf("Error al obtener emails pendientes: ", err)
+		return
+
+	}
+	defer rows.Close
+
+
+	for rows.Next() {
+		var (
+			idEmail int
+			emailCliente, asunto, cuerpo, estado, sql.NullString
+
+		)
+		err = rows.Scan(&idEmail, &emailCliente, &asunto, &cuerpo, estado)
+		if err !=nil {
+			log.Printf("Error al leer email id: ", idEmail, err)
+			continue
+
+		}
+
+		log.Printf("Enviando email a asunto: ", emailCliente, asunto)
+
+		_, err = tx.Exec('
+			update envio_email
+			set estado = 'enviado',
+			   f_envio = current_timestamp
+			where id_email = $1 and estado = 'pendiente'   
+		
+		', idEmail)
+
+		if err != nil {
+			log.Printf("Error al actualizar estado del email: ", idEmail, err)
+			continue
+
+		}
+
+	}
+
+	if err := tx.Commit(); err != nil{
+		log.Printf("Error al confirmar transaccion: ", err)
+		return
+
+	}
+
+	log.Printf("Procesamiento de emails completado exitosamente")
+
+}
+
