@@ -126,14 +126,7 @@ create table datos_de_prueba(
 	
 --carga de datos
 
-    insert into datos_de_prueba (id_orden, operacion, id_cliente, id_cola_atencion, tipo_tramite, descripcion_tramite,
-        id_tramite, estado_cierre_tramite, respuesta_tramite)
-        
-    values
-    -- Pruebas de ingreso de llamado
-    (1, 'nuevo llamado', 1, null, null, null, null, null, null),
-    (2, 'nuevo llamado', 2, null, null, null, null, null, null),
-    (3, 'nuevo llamado', 999, null, null, null, null, null, null),
+
     
     insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (1, 'ken', 'thompson', 5153057, '1995-05-05', '15-2889-7948', 'ken@thompson.org');
     insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (2, 'dennis', 'ritchie', 25610126, '1955-04-11', '15-7811-5045', 'dennis@ritchie.org');
@@ -157,28 +150,28 @@ create table datos_de_prueba(
     insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (20, 'claudia', 'lapacó', 30934609, '1961-08-03');
                       ', '15-2005-4879', 'claudia@lapaco.com.ar');
 
-    insert into ordenes (id_orden, operacion, id_cliente) values (1, 'nuevo llamado', 21);
-    insert into ordenes (id_orden, operacion, id_cliente) values (2, 'nuevo llamado', 4);
-    insert into ordenes (id_orden, operacion) values (3, 'atencion llamado');
-    insert into ordenes (id_orden, operacion) values (4, 'atencion llamado');
-    insert into ordenes (id_orden, operacion, id_cliente) values (5, 'nuevo llamado', 8);
-    insert into ordenes (id_orden, operacion, id_cliente) values (6, 'nuevo llamado', 12);
-    insert into ordenes (id_orden, operacion, id_cliente) values (7, 'nuevo llamado', 16);
-    insert into ordenes (id_orden, operacion, id_cola_atencion) values (8, 'baja llamado', 2);
-    insert into ordenes (id_orden, operacion, id_cola_atencion) values (9, 'baja llamado', 2);
-    insert into ordenes (id_orden, operacion, id_cliente) values (10, 'nuevo llamado', 20);
-    insert into ordenes (id_orden, operacion, id_cola_atencion, tipo_tramite, descripcion) values (11, 'alta tramite', 1, 'consulta', '¿Es posible suspender temporalmente el servicio por 2 meses? (vacaciones)');
-    insert into ordenes (id_orden, operacion, id_cola_atencion, tipo_tramite, descripcion) values (12, 'alta tramite', 1, 'reclamo', 'El monto de la última factura fue debitado dos veces en la tarjeta de crédito');
-    insert into ordenes (id_orden, operacion) values (13, 'atencion llamado');
-    insert into ordenes (id_orden, operacion) values (14, 'atencion llamado');
-    insert into ordenes (id_orden, operacion) values (15, 'atencion llamado');
-    insert into ordenes (id_orden, operacion, id_cola_atencion) values (16, 'fin llamado', 1);
-    insert into ordenes (id_orden, operacion) values (17, 'atencion llamado');
-    insert into ordenes (id_orden, operacion, id_cola_atencion) values (18, 'baja llamado', 3);
-    insert into ordenes (id_orden, operacion, id_tramite, estado_cierre_tramite, respuesta_tramite) values (19, 'cierre tramite', 2, 'rechazado', 'Los dos cobros corresponden a facturas de meses diferentes');
-    insert into ordenes (id_orden, operacion, id_tramite, estado_cierre_tramite, respuesta_tramite) values (20, 'cierre tramite', 1, 'solucionado', 'Es posible suspender el servicio, avisando con 20 días de anticipación.');
-    insert into ordenes (id_orden, operacion, id_cola_atencion) values (21, 'fin llamado', 4);
-    insert into ordenes (id_orden, operacion, id_cola_atencion) values (22, 'fin llamado', 5);
+    insert into datos_de_prueba (id_orden, operacion, id_cliente) values (1, 'nuevo llamado', 21);
+    insert into datos_de_prueba (id_orden, operacion, id_cliente) values (2, 'nuevo llamado', 4);
+    insert into datos_de_prueba (id_orden, operacion) values (3, 'atencion llamado');
+    insert into datos_de_prueba (id_orden, operacion) values (4, 'atencion llamado');
+    insert into datos_de_prueba (id_orden, operacion, id_cliente) values (5, 'nuevo llamado', 8);
+    insert into datos_de_prueba (id_orden, operacion, id_cliente) values (6, 'nuevo llamado', 12);
+    insert into datos_de_prueba (id_orden, operacion, id_cliente) values (7, 'nuevo llamado', 16);
+    insert into datos_de_prueba (id_orden, operacion, id_cola_atencion) values (8, 'baja llamado', 2);
+    insert into datos_de_prueba (id_orden, operacion, id_cola_atencion) values (9, 'baja llamado', 2);
+    insert into datos_de_prueba (id_orden, operacion, id_cliente) values (10, 'nuevo llamado', 20);
+    insert into datos_de_prueba (id_orden, operacion, id_cola_atencion, tipo_tramite, descripcion) values (11, 'alta tramite', 1, 'consulta', '¿Es posible suspender temporalmente el servicio por 2 meses? (vacaciones)');
+    insert into datos_de_prueba (id_orden, operacion, id_cola_atencion, tipo_tramite, descripcion) values (12, 'alta tramite', 1, 'reclamo', 'El monto de la última factura fue debitado dos veces en la tarjeta de crédito');
+    insert into datos_de_prueba (id_orden, operacion) values (13, 'atencion llamado');
+    insert into datos_de_prueba (id_orden, operacion) values (14, 'atencion llamado');
+    insert into datos_de_prueba (id_orden, operacion) values (15, 'atencion llamado');
+    insert into datos_de_prueba (id_orden, operacion, id_cola_atencion) values (16, 'fin llamado', 1);
+    insert into datos_de_prueba (id_orden, operacion) values (17, 'atencion llamado');
+    insert into datos_de_prueba (id_orden, operacion, id_cola_atencion) values (18, 'baja llamado', 3);
+    insert into datos_de_prueba (id_orden, operacion, id_tramite, estado_cierre_tramite, respuesta_tramite) values (19, 'cierre tramite', 2, 'rechazado', 'Los dos cobros corresponden a facturas de meses diferentes');
+    insert into datos_de_prueba (id_orden, operacion, id_tramite, estado_cierre_tramite, respuesta_tramite) values (20, 'cierre tramite', 1, 'solucionado', 'Es posible suspender el servicio, avisando con 20 días de anticipación.');
+    insert into datos_de_prueba (id_orden, operacion, id_cola_atencion) values (21, 'fin llamado', 4);
+    insert into datos_de_prueba (id_orden, operacion, id_cola_atencion) values (22, 'fin llamado', 5);
 
     insert into operadore (id_operadore, nombre, apellido, dni, fecha_ingreso, disponible) values (1, 'wilhelm', 'steinitz', 5053058, '2018-05-14', true);
     insert into operadore (id_operadore, nombre, apellido, dni, fecha_ingreso, disponible) values (2, 'emanuel', 'lasker', 24610127, '2018-12-24', true);
