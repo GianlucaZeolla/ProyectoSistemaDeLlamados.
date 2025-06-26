@@ -61,21 +61,23 @@ func main() {
          	             }
          	        
          	   case opcion == 8:
+         	     var idCola int
          	        fmt.Print("Ingrese ID de cola de atención a desistir: ")
          	        fmt.Scanf("%d", &idCola)
          	        resultadoBool := desistirLlamado(idCola)
          	        if resultadoBool {
-         	            fmt.Println("✅ Llamado desistido.")
+         	            fmt.Println("Llamado desistido.")
          	        } else {
-         	            fmt.Println("❌ No se pudo desistir el llamado. Ver tabla error.")
+         	            fmt.Println("No se pudo desistir el llamado. Ver tabla error.")
          	        }
          	    
          	    case opcion == 9:
-         	        resultado := atenderLlamado()
+         	    var resultado bool
+         	        resultado = atenderLlamado()
          	        if resultado {
-         	            fmt.Println("✅ Llamado atendido.")
+         	            fmt.Println("Llamado atendido.")
          	        } else {
-         	            fmt.Println("❌ No se pudo atender el llamado. Ver tabla error.")
+         	            fmt.Println("No se pudo atender el llamado. Ver tabla error.")
          	        }
          	    
          	    case opcion == 10:
@@ -95,25 +97,28 @@ func main() {
          	        }
          	    
          	    case opcion == 11:
+         	      var idCola int
+         	      var resultado bool
          	        fmt.Print("Ingrese ID de cola de atención a finalizar: ")
          	        fmt.Scanf("%d", &idCola)
-         	        resultado := finalizarLlamado(idCola)
+         	        resultado = finalizarLlamado(idCola)
          	        if resultado {
-         	            fmt.Println("✅ Llamado finalizado.")
+         	            fmt.Println("Llamado finalizado.")
          	        } else {
-         	            fmt.Println("❌ No se pudo finalizar el llamado. Ver tabla error.")
+         	            fmt.Println("No se pudo finalizar el llamado. Ver tabla error.")
          	        }
          	    
          	    case opcion == 12:
          	        var idTramite int
          	        var estado, respuesta string
+         	        var resultado bool
          	        fmt.Print("Ingrese ID del trámite: ")
          	        fmt.Scanf("%d", &idTramite)
          	        fmt.Print("Ingrese estado de cierre (solucionado/rechazado): ")
          	        fmt.Scanf("%s", &estado)
          	        fmt.Print("Ingrese respuesta: ")
          	        fmt.Scanf(" %[^\n]", &respuesta)
-         	        resultado := cerrarTramite(idTramite, estado, respuesta)
+         	        resultado = cerrarTramite(idTramite, estado, respuesta)
          	        if resultado {
          	            fmt.Println("✅ Trámite cerrado.")
          	        } else {
@@ -130,6 +135,7 @@ func main() {
          	}
          
          }
+         
         }
 func dbConnection()(*sql.DB, error){		//conexion a la base de datos
     db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
@@ -158,6 +164,12 @@ func crearDB() {
 
 
 func createTables() {
+    db, err := dbConnection()
+    	if err != nil {
+    		log.Fatal(err)
+    	}
+    
+    defer db.Close()
 
     _, err = db.Exec(`create table cliente (id_cliente int, nombre text, apellido text, dni int, fecha_nacimiento date, telefono int, email text);
     create table operadore (id_operadore int, nombre text, apellido text, dni int, fecha_ingreso date, disponible boolean);
@@ -282,7 +294,7 @@ func eliminarFK() {
 }
 
 
-func cargardatos() {
+func cargarDatos() {
     db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
     if err != nil {
         log.Fatal(err)
@@ -348,14 +360,14 @@ func cargardatos() {
 
 }
 
-crearSP() {
+func crearSP() {
 	sp_ingresarLlamado()
 	
 	fmt.Println("Stored procedures creados")
 }
 
 
-crearTriggers(){
+func crearTriggers(){
 
 	fmt.Println("Triggers creados")
 }
@@ -503,63 +515,66 @@ func enviarEmailAClientes() {
 
 	tx, err := db.Begin()
 	if err != nil {
-		log.Printf("Error al iniciar la transaccion: ", err)
+		log.Printf("Error al iniciar la transaccion: %v", err)
 		return
 	}
 	defer tx.Rollback()
 
-	rows, err := tx.Query('
+	rows, err := tx.Query(`
 		select id_email, email_cliente, asunto, cuerpo, estado
 		from envio_email
 		where estado = 'pendiente'
 		for update skip locked
-	')
+	`)
 	if err !=nil {
-		log.Printf("Error al obtener emails pendientes: ", err)
+		log.Printf("Error al obtener emails pendientes: %v", err)
 		return
 
 	}
-	defer rows.Close
+	defer rows.Close()
 
 
 	for rows.Next() {
 		var (
 			idEmail int
-			emailCliente, asunto, cuerpo, estado, sql.NullString
+			emailCliente string
+			asunto string
+			cuerpo string 
+			estado string
 
 		)
-		err = rows.Scan(&idEmail, &emailCliente, &asunto, &cuerpo, estado)
+		err = rows.Scan(&idEmail, &emailCliente, &asunto, &cuerpo, &estado)
 		if err !=nil {
-			log.Printf("Error al leer email id: ", idEmail, err)
+			log.Printf("Error al leer email id %d: %v", idEmail, err)
 			continue
 
 		}
 
-		log.Printf("Enviando email a asunto: ", emailCliente, asunto)
+		log.Printf("Enviando email a %s asunto: %s ", emailCliente, asunto)
 
-		_, err = tx.Exec('
+		_, err = tx.Exec(`
 			update envio_email
 			set estado = 'enviado',
 			   f_envio = current_timestamp
 			where id_email = $1 and estado = 'pendiente'   
 		
-		', idEmail)
+		`, idEmail)
 
 		if err != nil {
-			log.Printf("Error al actualizar estado del email: ", idEmail, err)
+			log.Printf("Error al actualizar estado del email %d: %v", idEmail, err)
 			continue
 
 		}
 
 	}
 
-	if err := tx.Commit(); err != nil{
-		log.Printf("Error al confirmar transaccion: ", err)
+	if err := tx.Commit(); err != nil {
+		log.Printf("Error al confirmar transaccion: %v", err)
 		return
 
 	}
 
-	log.Printf("Procesamiento de emails completado exitosamente")
+	log.Println("Procesamiento de emails completado exitosamente")
 
 }
 
