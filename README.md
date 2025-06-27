@@ -1,5 +1,5 @@
 = Sistema de Gestion de Llamadas Telefonicas: Documentacion Trabajo Practico
-Saibur <mirkosaibur@gmail.com> Zeolla<gianluze14@gmail.com> Fernandez <ferzmati@gmail.com> Deantueno <valendeantu@hotmail.com>
+Saibur <mirkosaibur@gmail.com> Zeolla <gianluze14@gmail.com> Fernandez <ferzmati@gmail.com> Deantueno <valendeantu@hotmail.com>
 v1, {docdate}.
 :title-page: :numbered: :source-highlighter: coderay :tabsize: 4
 
