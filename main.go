@@ -91,9 +91,9 @@ func main() {
          	        fmt.Scanf(" %[^\n]", &descripcion)
          	        idTramite := altaTramite(idCola, tipo, descripcion)
          	        if idTramite != -1 {
-         	            fmt.Println("✅ Trámite creado con ID:", idTramite)
+         	            fmt.Println("Trámite creado con ID:", idTramite)
          	        } else {
-         	            fmt.Println("❌ No se pudo crear el trámite. Ver tabla error.")
+         	            fmt.Println("No se pudo crear el trámite. Ver tabla error.")
          	        }
          	    
          	    case opcion == 11:
@@ -120,12 +120,15 @@ func main() {
          	        fmt.Scanf(" %[^\n]", &respuesta)
          	        resultado = cerrarTramite(idTramite, estado, respuesta)
          	        if resultado {
-         	            fmt.Println("✅ Trámite cerrado.")
+         	            fmt.Println("Trámite cerrado.")
          	        } else {
-         	            fmt.Println("❌ No se pudo cerrar el trámite. Ver tabla error.")
+         	            fmt.Println("No se pudo cerrar el trámite. Ver tabla error.")
          	        }
          	    case opcion == 13:
+         	        
+         	        
          	    case opcion == 14:
+         	         enviarEmailAClientes()
          	    case opcion == 15:
          	         fmt.Println("adios!")
          	         
