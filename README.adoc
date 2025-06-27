@@ -3,14 +3,17 @@ Saibur <mirkosaibur@gmail.com> Zeolla <gianluze14@gmail.com> Fernandez <ferzmati
 v1, {docdate}.
 :title-page: :numbered: :source-highlighter: coderay :tabsize: 4
 
-==Introduccion
+== Introduccion
+
 Este trabajo practico desarrolla la construccion de un cliente en Go para administrar llamadas telefonicas.
 
 == Descripcion 
+
 Se explaya las operaciones disponibles que el programa ofrece a traves de un menu interactivo.
 Permite a los operadores de un centro de atencion telefonica registrar, procesar y dar seguimiento a las solicitudes de los clientes
 
 ==Implementacion 
+
 A continuacion se presenta los fragmentos del codigo mas importantes o relevantes
 
 ===Conexion a la base de datos [source,go]
@@ -44,4 +47,6 @@ finalizarLlamado(idCola int) bool Cierra un llamado.
 
 cerrarTramite(idTramite int, estado, resp string) bool Cierra tramite.
 
-==Conclusiones Este sistema demuestra la integracion de Go con PostgreSql, el uso de SQL dinamico y el manejo de errores y transacciones.
+== Conclusiones
+
+Este sistema demuestra la integracion de Go con PostgreSql, el uso de SQL dinamico y el manejo de errores y transacciones.

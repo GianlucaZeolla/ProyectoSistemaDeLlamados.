@@ -2,7 +2,7 @@ drop database if exists deantueno_fernandez_saibur_zeolla_db2;
 create database deantueno_fernandez_saibur_zeolla_db2;
 
 
-CREATE TABLE cliente (
+create TABLE cliente (
   id_cliente SERIAL PRIMARY KEY,
   nombre TEXT NOT NULL,
   apellido TEXT NOT NULL,
@@ -93,9 +93,6 @@ create table datos_de_prueba(
 	estado_cierre_tramite char(15),
 	respuesta_tramite text
 )
-
-
-
 
 --Claves Pk, Fk
 

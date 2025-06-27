@@ -7,8 +7,6 @@ import (
     "log"
 )
 
-
-
 func main() {
 
          var opcion int
@@ -141,7 +139,7 @@ func main() {
          
         }
 func dbConnection()(*sql.DB, error){		//conexion a la base de datos
-    db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
+    db, err := sql.Open("postgres", "user=postgres host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
 	if err != nil{
        log.Fatal(err)
 	}
@@ -150,7 +148,7 @@ func dbConnection()(*sql.DB, error){		//conexion a la base de datos
 
 
 func crearDB() {
-	db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=postgres sslmode=disable")
+	db, err := sql.Open("postgres", "user=postgres host=localhost dbname=postgres sslmode=disable")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -194,7 +192,7 @@ func createTables() {
 
 
 func createPK() {
-    db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
+    db, err := sql.Open("postgres", "user=postgres host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
     if err != nil {
         log.Fatal(err)
     }
@@ -219,7 +217,7 @@ func createPK() {
 
 
 func createFK() {
-	db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
+	db, err := sql.Open("postgres", "user=postgres host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
     if err != nil {
         log.Fatal(err)
     }
@@ -249,7 +247,7 @@ func createFK() {
 }
 
 func eliminarPK() {
-    db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
+    db, err := sql.Open("postgres", "user=postgres host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
     if err != nil {
         log.Fatal(err)
     }
@@ -272,7 +270,7 @@ func eliminarPK() {
 }
 
 func eliminarFK() {
-    db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
+    db, err := sql.Open("postgres", "user=postgres host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
     if err != nil {
         log.Fatal(err)
     }
@@ -298,7 +296,7 @@ func eliminarFK() {
 
 
 func cargarDatos() {
-    db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
+    db, err := sql.Open("postgres", "user=postgres host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
     if err != nil {
         log.Fatal(err)
     }
