@@ -1,20 +1,29 @@
 = Sistema de Gestion de Llamadas Telefonicas: Documentacion Trabajo Practico
-Saibur <mirkosaibur@gmail.com> Zeolla <gianluze14@gmail.com> Fernandez <ferzmati@gmail.com> Deantueno <valendeantu@hotmail.com>
+Saibur <mirkosaibur@gmail.com> Zeolla <gianluze14@gmail.com> Fernandez <ferzmati@gmail.com> de Antueno <valendeantu@hotmail.com>
 v1, {docdate}.
 :title-page: :numbered: :source-highlighter: coderay :tabsize: 4
 
 == Introduccion
 
-Este trabajo practico desarrolla la construccion de un cliente en Go para administrar llamadas telefonicas.
+El trabajo práctico consiste en el desarrollo de un sistema de gestión de llamados. Este  permite registrar llamados, asignar operadores, gestionar trámites, y enviar comunicaciones automáticas a clientes. También se mantiene información estadística del rendimiento del personal.
 
 == Descripcion 
 
-Se explaya las operaciones disponibles que el programa ofrece a traves de un menu interactivo.
-Permite a los operadores de un centro de atencion telefonica registrar, procesar y dar seguimiento a las solicitudes de los clientes
+Durante el desarrollo se definieron múltiples procedimientos almacenados y triggers para automatizar la lógica del negocio. Se resolvieron dificultades relacionadas con el manejo de estados válidos, validaciones condicionales, y actualizaciones en cascada. 
+
+Se tomaron decisiones de diseño que priorizan la integridad referencial, la normalización de datos y la robustez de la lógica contenida dentro de la base de datos.
+
+El sistema completo incluye:
+
+- Ingreso y atención de llamados.
+- Alta y cierre de trámites.
+- Cálculo y actualización de métricas de operadores.
+- Envío automático de correos electrónicos.
+- Registro de errores operativos.
 
 == Implementacion 
 
-A continuacion se presenta los fragmentos del codigo mas importantes o relevantes
+El sistema fue implementado usando PostgreSQL como motor de base de datos y el lenguaje Go para la interfaz de consola.
 
 === Conexion a la base de datos [source,go]
 
@@ -31,7 +40,7 @@ eliminarFK() {...} func cargarDatos() {...}
 Cada función ejecuta sentencias SQL para preparar o limpiar la base de
 datos.
 
-===Stored Proccedures se define funciones PL/pgSQL para automatizar la logica del negocio
+=== Stored Proccedures se define funciones PL/pgSQL para automatizar la logica del negocio
 
 
 Funciones auxiliares en Go invocan estos SP y devuelven valores de exito o codigo de error.
@@ -55,4 +64,8 @@ cerrarTramite(idTramite int, estado, resp string) bool Cierra tramite.
 
 == Conclusiones
 
-Este sistema demuestra la integracion de Go con PostgreSql, el uso de SQL dinamico y el manejo de errores y transacciones.
+El trabajo resultó en un sistema sólido y automatizado, capaz de gestionar correctamente los procesos definidos en el enunciado. Se adquirieron habilidades en la integración de lógica SQL con programación en Go, diseño de procedimientos, y uso de triggers para automatizar respuestas ante cambios en los datos.
+
+Además, el uso de procedimientos almacenados y triggers permitió una separación clara entre la lógica de negocios (en la base) y la interfaz (en Go), favoreciendo el mantenimiento y la escalabilidad del sistema.
+
+Durante el desarrollo, se aprendieron conceptos clave como la gestión transaccional, el uso eficiente de funciones SQL y triggers para automatización, el diseño modular del código en Go y la importancia de validar cada operación para mantener la consistencia de los datos. También se comprendió el valor de la planificación previa del modelo de datos y la importancia de manejar errores con claridad para facilitar la depuración y trazabilidad del sistema.
