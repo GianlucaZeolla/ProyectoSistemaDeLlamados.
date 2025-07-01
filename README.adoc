@@ -1,13 +1,13 @@
-= Sistema de Gestion de Llamadas Telefonicas: Documentacion Trabajo Practico
+= Trabajo Practico Base de Datos II: Sistema de llamados
 Saibur <mirkosaibur@gmail.com> Zeolla <gianluze14@gmail.com> Fernandez <ferzmati@gmail.com> de Antueno <valendeantu@hotmail.com>
 v1, {docdate}.
 :title-page: :numbered: :source-highlighter: coderay :tabsize: 4
 
-== Introduccion
+== Introducción
 
 El trabajo práctico consiste en el desarrollo de un sistema de gestión de llamados. Este  permite registrar llamados, asignar operadores, gestionar trámites, y enviar comunicaciones automáticas a clientes. También se mantiene información estadística del rendimiento del personal.
 
-== Descripcion 
+== Descripción 
 
 Durante el desarrollo se definieron múltiples procedimientos almacenados y triggers para automatizar la lógica del negocio. Se resolvieron dificultades relacionadas con el manejo de estados válidos, validaciones condicionales, y actualizaciones en cascada. 
 
@@ -21,7 +21,7 @@ El sistema completo incluye:
 - Envío automático de correos electrónicos.
 - Registro de errores operativos.
 
-== Implementacion 
+== Implementación 
 
 El sistema fue implementado usando PostgreSQL como motor de base de datos y el lenguaje Go para la interfaz de consola.
 
