@@ -87,7 +87,7 @@ create table datos_de_prueba(
 	respuesta_tramite text
 )
 
---Claves Pk, Fk
+--Claves Pk
 
     alter table cliente add constraint cliente_pk primary key (id_cliente);
 	alter table operadore  add constraint operadore_pk primary key (id_operadore);
@@ -98,6 +98,7 @@ create table datos_de_prueba(
 	alter table envio_email  add constraint envio_email_pk primary key (id_email);
 	alter table datos_de_prueba  add constraint datos_de_prueba_pk primary key (id_orden);
 
+--Claves Fk
 	alter table cola_atencion add constraint fk_cola_cliente foreign key (id_cliente) references cliente(id_cliente) on delete cascade;
 	alter table cola_atencion add constraint fk_cola_operadore foreign key (id_operadore) references operadore(id_operadore) on delete set null;
 
@@ -117,7 +118,7 @@ create table datos_de_prueba(
 --carga de datos
 
 
-    
+  
     insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (1, 'ken', 'thompson', 5153057, '1995-05-05', '15-2889-7948', 'ken@thompson.org');
     insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (2, 'dennis', 'ritchie', 25610126, '1955-04-11', '15-7811-5045', 'dennis@ritchie.org');
     insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (3, 'donald', 'knuth', 9168297, '1984-04-05', '15-2780-6005', 'don@knuth.org');
@@ -177,7 +178,7 @@ declare
 	aux record;
 
 begin
-	-- verificar si el cliente existe
+	
 	select id_cliente from cliente where id_cliente = _id_cliente into aux;
 
 	if not found then
@@ -189,7 +190,7 @@ begin
 		return -1;
 	end if;
 
-	-- insertar llamado en cola
+	
 	insert into cola_atencion (
 		id_cliente, f_inicio_llamado, estado
 	) values (
@@ -285,12 +286,12 @@ begin
 		return false;
 	end if;
 
-	-- actualizar operadore
+	
 	update operadore
 	set disponible = false
 	where id_operadore = aux_op.id_operadore;
 
-	-- actualizar llamado
+	
 	update cola_atencion
 	set id_operadore = aux_op.id_operadore,
 		f_inicio_atencion = current_timestamp,

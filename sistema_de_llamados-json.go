@@ -1,5 +1,5 @@
 
-// Archivo: boltdb_skynet.go
+
 package main
 
 import (
@@ -49,7 +49,7 @@ type Tramite struct {
 }
 
 func main() {
-	db, err := bolt.Open("skynet_nosql.db", 0600, nil)
+	db, err := bolt.Open("LLamados_nosql.db", 0600, nil)
 	if err != nil {
 		log.Fatal(err)
 	}

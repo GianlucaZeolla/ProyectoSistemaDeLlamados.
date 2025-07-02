@@ -56,7 +56,7 @@ func main() {
          }
          
         }
-func dbConnection()(*sql.DB, error){		//conexion a la base de datos
+func dbConnection()(*sql.DB, error){
     db, err := sql.Open("postgres", "user=postgres host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
 	if err != nil{
        log.Fatal(err)
