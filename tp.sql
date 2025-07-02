@@ -2,83 +2,76 @@ drop database if exists deantueno_fernandez_saibur_zeolla_db2;
 create database deantueno_fernandez_saibur_zeolla_db2;
 
 
-create TABLE cliente (
-  id_cliente SERIAL PRIMARY KEY,
-  nombre TEXT NOT NULL,
-  apellido TEXT NOT NULL,
-  dni INT NOT NULL UNIQUE,
-  fecha_nacimiento DATE,
-  telefono CHAR(12),
-  email TEXT
-);
+create table cliente (
+ id_cliente int, 
+ nombre text, 
+ apellido text, 
+ dni int, 
+ fecha_nacimiento date, 
+ telefono int, 
+ email text);
 
-CREATE TABLE operadore (
-  id_operadore SERIAL PRIMARY KEY,
-  nombre TEXT,
-  apellido TEXT,
-  dni INT NOT NULL UNIQUE,
-  fecha_ingreso DATE,
-  disponible BOOLEAN
-);
+create table operadore (
+ id_operadore int, 
+ nombre text, 
+ apellido text, 
+ dni int, 
+ fecha_ingreso date, 
+ disponible boolean);
 
-CREATE TABLE cola_atencion (
-  id_cola_atencion SERIAL PRIMARY KEY,
-  id_cliente INT REFERENCES cliente(id_cliente),
-  f_inicio_llamado TIMESTAMP,
-  id_operadore INT REFERENCES operadore(id_operadore),
-  f_inicio_atencion TIMESTAMP,
-  f_fin_atencion TIMESTAMP,
-  estado CHAR(15)
-);
+create table cola_atencion (
+ id_cola_atencion int, 
+ id_cliente int, 
+ f_inicio_llamado timestamp, 
+ id_operadore int, 
+ f_inicio_atencion timestamp, 
+ f_fin_atencion timestamp, 
+ estado char(15));
 
-CREATE TABLE tramite (
-  id_tramite SERIAL PRIMARY KEY,
-  id_cliente INT REFERENCES cliente(id_cliente),
-  id_cola_atencion INT REFERENCES cola_atencion(id_cola_atencion),
-  tipo_tramite CHAR(10),
-  f_inicio_gestion TIMESTAMP,
-  descripcion TEXT,
-  f_fin_gestion TIMESTAMP,
-  respuesta TEXT,
-  estado CHAR(15)
-);
+create table tramite (
+ id_tramite int, 
+ id_cliente int, 
+ id_cola_atencion int, 
+ tipo_tramite char(10),
+ f_inicio_gestion timestamp, 
+ descripcion text, 
+ f_fin_gestion timestamp, 
+ respuesta text, e
+ stado char(15));
+ 
+create table rendimiento_operadore (
+ id_operadore int, 
+ fecha_atencion date, 
+ duracion_total_atenciones interval, 
+ cantidad_total_atenciones int, 
+ duracion_promedio_total_atenciones interval, 
+ duracion_atenciones_finalizadas interval, 
+ cantidad_atenciones_finalizadas int, 
+ duracion_promedio_atenciones_finalizadas interval, 
+ duracion_atenciones_desistidas interval, 
+ cantidad_atenciones_desistidas int, 
+ duracion_promedio_atenciones_desistidas interval);
 
-CREATE TABLE rendimiento_operadore (
-  id_operadore INT REFERENCES operadore(id_operadore),
-  fecha_atencion DATE,
-  duracion_total_atenciones INTERVAL,
-  cantidad_total_atenciones INT,
-  duracion_promedio_total_atenciones INTERVAL,
-  duracion_atenciones_finalizadas INTERVAL,
-  cantidad_atenciones_finalizadas INT,
-  duracion_promedio_atenciones_finalizadas INTERVAL,
-  duracion_atenciones_desistidas INTERVAL,
-  cantidad_atenciones_desistidas INT,
-  duracion_promedio_atenciones_desistidas INTERVAL,
-  PRIMARY KEY (id_operadore, fecha_atencion)
-);
+create table error (
+ id_error int, 
+ operacion char(15), 
+ id_cliente int, 
+ id_cola_atencion int, 
+ tipo_tramite char(10), 
+ id_tramite int, 
+ estado_cierre_tramite char(15), 
+ f_error timestamp, 
+ motivo varchar(80));
 
-CREATE TABLE error (
-  id_error SERIAL PRIMARY KEY,
-  operacion CHAR(15),
-  id_cliente INT,
-  id_cola_atencion INT,
-  tipo_tramite CHAR(10),
-  id_tramite INT,
-  estado_cierre_tramite CHAR(15),
-  f_error TIMESTAMP,
-  motivo VARCHAR(80)
-);
-
-CREATE TABLE envio_email (
-  id_email SERIAL PRIMARY KEY,
-  f_generacion TIMESTAMP,
-  email_cliente TEXT,
-  asunto TEXT,
-  cuerpo TEXT,
-  f_envio TIMESTAMP,
-  estado CHAR(10)
-);
+create table envio_email (
+ id_email int, 
+ f_generacion timestamp, 
+ email_cliente text, 
+ asunto text, 
+ cuerpo text, 
+ f_envio timestamp, 
+ estado char(10));
+    
 
 --tabla datos de prueba
 
@@ -144,8 +137,7 @@ create table datos_de_prueba(
     insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (17, 'libertad', 'lamarque', 32205695, '1971-03-07', '15-6363-9690', 'libertad@lamarque.com.ar');
     insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (18, 'ana maría', 'picchio', 19020903, '1946-08-06', '15-4819-2117', 'ana.maria@picchio.com.ar');
     insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (19, 'niní', 'marshall', 10535508, '1951-09-07', '15-9799-6045', 'nini@marshall.com');
-    insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (20, 'claudia', 'lapacó', 30934609, '1961-08-03');
-                      ', '15-2005-4879', 'claudia@lapaco.com.ar');
+    insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (20, 'claudia', 'lapacó', 30934609, '1961-08-03', '15-2005-4879', 'claudia@lapaco.com.ar');
 
     insert into datos_de_prueba (id_orden, operacion, id_cliente) values (1, 'nuevo llamado', 21);
     insert into datos_de_prueba (id_orden, operacion, id_cliente) values (2, 'nuevo llamado', 4);

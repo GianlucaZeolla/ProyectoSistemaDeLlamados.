@@ -11,7 +11,7 @@ func main() {
 
          var opcion int
 
-         for opcion != 15 {
+         for opcion != 9 {
          	fmt.Println("elegi una opcion: ")
          	fmt.Println("1. crear BD")
          	fmt.Println("2. crear Tablas")
@@ -19,15 +19,9 @@ func main() {
          	fmt.Println("4. eliminar PKs y FKs")
          	fmt.Println("5. cargar datos")
          	fmt.Println("6. crear sp y trigger")
-         	fmt.Println("7. ingresar llamado")
-         	fmt.Println("8. desistimiento de llamado")
-         	fmt.Println("9. atencion llamado en espera")
-         	fmt.Println("10. alta de tramite")
-         	fmt.Println("11. finalizacion de llamdo")
-         	fmt.Println("12. cierre de tramite")
-         	fmt.Println("13. reporte de rendimiento operadore")
-         	fmt.Println("14. envio de emails a clientes")
-         	fmt.Println("15. salir")
+            fmt.Println("7. probar datos")
+            fmt.Println("8. boltdb")
+         	fmt.Println("9 salir")
          	fmt.Println("ingrese una opcion: ")
          	fmt.Scanf("%d", &opcion)
 
@@ -48,86 +42,10 @@ func main() {
          	        crearSP() 
          	        crearTriggers()
          	    case opcion == 7:
-         	        var idCliente int
-         	            fmt.Print("Ingrese el ID del cliente: ")
-         	            fmt.Scanf("%d", &idCliente)
-         	               resultado := ingresarLlamado(idCliente)
-         	              if resultado == -1 {
-         	              fmt.Println("No se pudo ingresar el llamado: ID de cliente no válido.")
-         	                } else {
-         	                  fmt.Printf("Llamado ingresado correctamente. ID de cola de atención: %d\n", resultado)
-         	             }
-         	        
-         	   case opcion == 8:
-         	     var idCola int
-         	        fmt.Print("Ingrese ID de cola de atención a desistir: ")
-         	        fmt.Scanf("%d", &idCola)
-         	        resultadoBool := desistirLlamado(idCola)
-         	        if resultadoBool {
-         	            fmt.Println("Llamado desistido.")
-         	        } else {
-         	            fmt.Println("No se pudo desistir el llamado. Ver tabla error.")
-         	        }
-         	    
+         	        probarDatos()
+         	    case opcion == 8:
+         	       
          	    case opcion == 9:
-         	    var resultado bool
-         	        resultado = atenderLlamado()
-         	        if resultado {
-         	            fmt.Println("Llamado atendido.")
-         	        } else {
-         	            fmt.Println("No se pudo atender el llamado. Ver tabla error.")
-         	        }
-         	    
-         	    case opcion == 10:
-         	        var idCola int
-         	        var tipo, descripcion string
-         	        fmt.Print("Ingrese ID de cola de atención: ")
-         	        fmt.Scanf("%d", &idCola)
-         	        fmt.Print("Ingrese tipo de trámite (consulta/reclamo): ")
-         	        fmt.Scanf("%s", &tipo)
-         	        fmt.Print("Ingrese descripción del trámite: ")
-         	        fmt.Scanf(" %[^\n]", &descripcion)
-         	        idTramite := altaTramite(idCola, tipo, descripcion)
-         	        if idTramite != -1 {
-         	            fmt.Println("Trámite creado con ID:", idTramite)
-         	        } else {
-         	            fmt.Println("No se pudo crear el trámite. Ver tabla error.")
-         	        }
-         	    
-         	    case opcion == 11:
-         	      var idCola int
-         	      var resultado bool
-         	        fmt.Print("Ingrese ID de cola de atención a finalizar: ")
-         	        fmt.Scanf("%d", &idCola)
-         	        resultado = finalizarLlamado(idCola)
-         	        if resultado {
-         	            fmt.Println("Llamado finalizado.")
-         	        } else {
-         	            fmt.Println("No se pudo finalizar el llamado. Ver tabla error.")
-         	        }
-         	    
-         	    case opcion == 12:
-         	        var idTramite int
-         	        var estado, respuesta string
-         	        var resultado bool
-         	        fmt.Print("Ingrese ID del trámite: ")
-         	        fmt.Scanf("%d", &idTramite)
-         	        fmt.Print("Ingrese estado de cierre (solucionado/rechazado): ")
-         	        fmt.Scanf("%s", &estado)
-         	        fmt.Print("Ingrese respuesta: ")
-         	        fmt.Scanf(" %[^\n]", &respuesta)
-         	        resultado = cerrarTramite(idTramite, estado, respuesta)
-         	        if resultado {
-         	            fmt.Println("Trámite cerrado.")
-         	        } else {
-         	            fmt.Println("No se pudo cerrar el trámite. Ver tabla error.")
-         	        }
-         	    case opcion == 13:
-         	        
-         	        
-         	    case opcion == 14:
-         	         enviarEmailAClientes()
-         	    case opcion == 15:
          	         fmt.Println("adios!")
          	         
          	    default:
@@ -154,11 +72,16 @@ func crearDB() {
 	}
 	defer db.Close()
 
-	_, err = db.Exec(`drop database if exists deantueno_fernandez_saibur_zeolla_db2;
-					  create database deantueno_fernandez_saibur_zeolla_db2;`)
+	_, err = db.Exec("drop database if exists deantueno_fernandez_saibur_zeolla_db2")	
 	if err != nil {
 		log.Fatal(err)
 	}
+
+	_, err = db.Exec("create database deantueno_fernandez_saibur_zeolla_db2")	
+		if err != nil {
+			log.Fatal(err)
+		}
+	
 
 	fmt.Println("Base de datos creada exitosamente")
 }
@@ -192,8 +115,8 @@ func createTables() {
 
 
 func createPK() {
-    db, err := sql.Open("postgres", "user=postgres host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
-    if err != nil {
+     db, err := dbConnection()    
+         if err != nil {
         log.Fatal(err)
     }
     defer db.Close()
@@ -202,7 +125,7 @@ func createPK() {
    _, err = db.Exec(`
 		alter table cliente add constraint cliente_pk primary key (id_cliente);
 		alter table operadore  add constraint operadore_pk primary key (id_operadore);
-		alter table cola_atalter tableencion  add constraint cola_atencion_pk primary key (id_cola_atencion);
+		alter table cola_atencion add constraint cola_atencion_pk primary key (id_cola_atencion);
 		alter table tramite  add constraint tramite_pk primary key (id_tramite);
 		alter table rendimiento_operadore  add constraint rendimiento_operadore_pk primary key (id_operadore, fecha_atencion);
 		alter table error  add constraint error_pk primary key (id_error);
@@ -217,7 +140,7 @@ func createPK() {
 
 
 func createFK() {
-	db, err := sql.Open("postgres", "user=postgres host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
+    db, err := dbConnection()
     if err != nil {
         log.Fatal(err)
     }
@@ -247,7 +170,7 @@ func createFK() {
 }
 
 func eliminarPK() {
-    db, err := sql.Open("postgres", "user=postgres host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
+    db, err := dbConnection()
     if err != nil {
         log.Fatal(err)
     }
@@ -270,7 +193,7 @@ func eliminarPK() {
 }
 
 func eliminarFK() {
-    db, err := sql.Open("postgres", "user=postgres host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
+    db, err := dbConnection()
     if err != nil {
         log.Fatal(err)
     }
@@ -296,7 +219,7 @@ func eliminarFK() {
 
 
 func cargarDatos() {
-    db, err := sql.Open("postgres", "user=postgres host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
+    db, err := dbConnection()
     if err != nil {
         log.Fatal(err)
     }
@@ -372,6 +295,91 @@ func crearTriggers(){
 
 	fmt.Println("Triggers creados")
 }
+
+func probarDatos() {
+	db, err := dbConnection()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	rows, err := db.Query("SELECT operacion, id_cliente, id_cola_atencion, tipo_tramite, descripcion_tramite, id_tramite, estado_cierre_tramite, respuesta_tramite FROM datos_de_prueba ORDER BY id_orden")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var operacion sql.NullString
+		var idCliente, idCola, idTramite sql.NullInt64
+		var tipo, descripcion, estadoCierre, respuesta sql.NullString
+
+		err := rows.Scan(&operacion, &idCliente, &idCola, &tipo, &descripcion, &idTramite, &estadoCierre, &respuesta)
+		if err != nil {
+			log.Println("Error leyendo fila:", err)
+			continue
+		}
+
+		if !operacion.Valid {
+			log.Println("Operacion nula, fila saltada")
+			continue
+		}
+
+		switch operacion.String {
+		case "nuevo llamado":
+			if idCliente.Valid {
+				result := ingresarLlamado(int(idCliente.Int64))
+				fmt.Printf("Nuevo llamado ingresado para cliente %d, id de cola: %d\n", idCliente.Int64, result)
+			} else {
+				log.Println("Falta id_cliente para nuevo llamado")
+			}
+
+		case "baja llamado":
+			if idCola.Valid {
+				result := desistirLlamado(int(idCola.Int64))
+				fmt.Printf("Baja llamado para cola %d: %v\n", idCola.Int64, result)
+			} else {
+				log.Println("Falta id_cola_atencion para baja llamado")
+			}
+
+		case "atencion llamado":
+			result := atenderLlamado()
+			fmt.Printf("Atencion llamado resultado: %v\n", result)
+
+		case "alta tramite":
+			if idCola.Valid && tipo.Valid && descripcion.Valid {
+				idTram := altaTramite(int(idCola.Int64), tipo.String, descripcion.String)
+				fmt.Printf("Alta tramite creada con id: %d\n", idTram)
+			} else {
+				log.Println("Faltan datos para alta tramite")
+			}
+
+		case "fin llamado":
+			if idCola.Valid {
+				result := finalizarLlamado(int(idCola.Int64))
+				fmt.Printf("Fin llamado resultado para cola %d: %v\n", idCola.Int64, result)
+			} else {
+				log.Println("Falta id_cola_atencion para fin llamado")
+			}
+
+		case "cierre tramite":
+			if idTramite.Valid && estadoCierre.Valid && respuesta.Valid {
+				result := cerrarTramite(int(idTramite.Int64), estadoCierre.String, respuesta.String)
+				fmt.Printf("Cierre tramite resultado para tramite %d: %v\n", idTramite.Int64, result)
+			} else {
+				log.Println("Faltan datos para cierre tramite")
+			}
+
+		default:
+			log.Println("Operacion desconocida:", operacion.String)
+		}
+	}
+
+	if err := rows.Err(); err != nil {
+		log.Fatal(err)
+	}
+}
+
 
 func sp_ingresarLlamado() {
 	db, err := dbConnection()
