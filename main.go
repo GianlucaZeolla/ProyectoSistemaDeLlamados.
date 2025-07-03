@@ -19,7 +19,7 @@ func main() {
          	fmt.Println("4. eliminar PKs y FKs")
          	fmt.Println("5. cargar datos")
          	fmt.Println("6. crear sp y trigger")
-            fmt.Println("7. probar datos")
+         	fmt.Println("7. probar datos")
             fmt.Println("8. boltdb")
          	fmt.Println("9 salir")
          	fmt.Println("ingrese una opcion: ")
@@ -33,9 +33,9 @@ func main() {
          		case opcion == 3:
          		     createPK()
          		     createFK()
-         		case opcion == 4:
-         		     eliminarPK()
-         		     eliminarFK()        		    
+         		case opcion == 4:  
+         		     eliminarFK()  
+         		     eliminarPK()      		    
          	    case opcion == 5:
          	        cargarDatos()
          	    case opcion == 6:
@@ -102,6 +102,7 @@ func createTables() {
     create table rendimiento_operadore (id_operadore int, fecha_atencion date, duracion_total_atenciones interval, cantidad_total_atenciones int, duracion_promedio_total_atenciones interval, duracion_atenciones_finalizadas interval, cantidad_atenciones_finalizadas int, duracion_promedio_atenciones_finalizadas interval, duracion_atenciones_desistidas interval, cantidad_atenciones_desistidas int, duracion_promedio_atenciones_desistidas interval);
     create table error (id_error int, operacion char(15), id_cliente int, id_cola_atencion int, tipo_tramite char(10), id_tramite int, estado_cierre_tramite char(15), f_error timestamp, motivo varchar(80));
     create table envio_email (id_email int, f_generacion timestamp, email_cliente text, asunto text, cuerpo text, f_envio timestamp, estado char(10));
+    create table datos_de_prueba(id_orden int, operacion char(16), id_cliente int, id_cola_atencion int, tipo_tramite char(10), descripcion_tramite text, id_tramite int, estado_cierre_tramite char(15), respuesta_tramite text) 
     `)
     
     if err != nil {
@@ -169,28 +170,7 @@ func createFK() {
 	fmt.Println("fks creadas exitosamente.")
 }
 
-func eliminarPK() {
-    db, err := dbConnection()
-    if err != nil {
-        log.Fatal(err)
-    }
-    defer db.Close()
 
-   _, err = db.Exec(`
-		alter table cliente drop constraint cliente_pk restrict;
-		alter table operadore drop constraint operadore_pk restrict;
-		alter table cola_atencion drop constraint cola_atencion_pk restrict;
-		alter table tramite drop constraint tramite_pk restrict;
-		alter table rendimiento_operadore drop constraint rendimiento_operadore_pk restrict;
-		alter table error drop constraint error_pk restrict;
-		alter table envio_email drop constraint envio_email_pk restrict;
-		alter table datos_de_prueba drop constraint datos_de_prueba_pk restrict;
-	`)
-	if err != nil {
-		log.Fatal(err)
-	}
-	fmt.Println("pks eliminadas.")
-}
 
 func eliminarFK() {
     db, err := dbConnection()
@@ -217,6 +197,29 @@ func eliminarFK() {
 	fmt.Println("fks eliminadas.")
 }
 
+func eliminarPK() {
+    db, err := dbConnection()
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer db.Close()
+
+   _, err = db.Exec(`
+		alter table cliente drop constraint cliente_pk restrict;
+		alter table operadore drop constraint operadore_pk restrict;
+		alter table cola_atencion drop constraint cola_atencion_pk restrict;
+		alter table tramite drop constraint tramite_pk restrict;
+		alter table rendimiento_operadore drop constraint rendimiento_operadore_pk restrict;
+		alter table error drop constraint error_pk restrict;
+		alter table envio_email drop constraint envio_email_pk restrict;
+		alter table datos_de_prueba drop constraint datos_de_prueba_pk restrict;
+	`)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("pks eliminadas.")
+}
+
 
 func cargarDatos() {
     db, err := dbConnection()
@@ -225,40 +228,39 @@ func cargarDatos() {
     }
     defer db.Close()
 
-    _, err = db.Exec(`insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (1, 'ken', 'thompson', 5153057, '1995-05-05', '15-2889-7948', 'ken@thompson.org');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (2, 'dennis', 'ritchie', 25610126, '1955-04-11', '15-7811-5045', 'dennis@ritchie.org');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (3, 'donald', 'knuth', 9168297, '1984-04-05', '15-2780-6005', 'don@knuth.org');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (4, 'rob', 'pike', 4915593, '1946-08-16', '15-1114-9719', 'rob@pike.org');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (5, 'douglas', 'mcilroy', 33187055, '1939-06-09', '15-9625-0245', 'douglas@mcilroy.org');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (6, 'brian', 'kernighan', 13897948, '1992-11-22', '15-6410-6066', 'brian@kernighan.org');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (7, 'bill', 'joy', 34115045, '1954-02-04', '15-4215-8655', 'bill@joy.org');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (8, 'marshall kirk', 'mckusick', 9806005, '1995-12-27', '15-5197-4379', 'marshall_kirk@mckusick.org');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (9, 'theo', 'de raadt', 5149719, '1950-02-07', '15-6470-9444', 'theo@deraadt.org');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (10, 'cristina', 'kirchner', 6250245, '1990-08-17', '15-5291-0113', 'cfk@fpv.gov.ar');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (11, 'diego', 'maradona', 19158655, '1985-02-27', '15-3361-4854', 'diego@dios.com.ar');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (12, 'martín', 'palermo', 5974379, '1918-06-09', '15-9877-3169', 'martin@palermo.com.ar');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (13, 'guillermo', 'barros schelotto', 3910113, '1982-05-03', '15-5020-5695', 'guille@melli.com.ar');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (14, 'susú', 'pecoraro', 7547862, '1935-04-03', '15-6695-9505', 'susu@pecoraro.com.ar');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (15, 'norma', 'aleandro', 26614854, '1992-03-18', '15-9155-4115', 'norma@aleandro.com.ar');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (16, 'soledad', 'silveyra', 7773169, '1957-07-28', '15-9184-4522', 'sole@silveyra.com.ar');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (17, 'libertad', 'lamarque', 32205695, '1971-03-07', '15-6363-9690', 'libertad@lamarque.com.ar');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (18, 'ana maría', 'picchio', 19020903, '1946-08-06', '15-4819-2117', 'ana.maria@picchio.com.ar');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (19, 'niní', 'marshall', 10535508, '1951-09-07', '15-9799-6045', 'nini@marshall.com');
-                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (20, 'claudia', 'lapacó', 30934609, '1961-08-03');
-                      ', '15-2005-4879', 'claudia@lapaco.com.ar');
+    _, err = db.Exec(`insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (1, 'ken', 'thompson', 5153057, '1995-05-05', '1528897948', 'ken@thompson.org');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (2, 'dennis', 'ritchie', 25610126, '1955-04-11', '1578115045', 'dennis@ritchie.org');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (3, 'donald', 'knuth', 9168297, '1984-04-05', '1527806005', 'don@knuth.org');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (4, 'rob', 'pike', 4915593, '1946-08-16', '1511149719', 'rob@pike.org');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (5, 'douglas', 'mcilroy', 33187055, '19390609', '1596250245', 'douglas@mcilroy.org');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (6, 'brian', 'kernighan', 13897948, '19921122', '1564106066', 'brian@kernighan.org');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (7, 'bill', 'joy', 34115045, '1954-02-04', '1542158655', 'bill@joy.org');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (8, 'marshall kirk', 'mckusick', 9806005, '1995-12-27', '1551974379', 'marshall_kirk@mckusick.org');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (9, 'theo', 'de raadt', 5149719, '1950-02-07', '1564709444', 'theo@deraadt.org');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (10, 'cristina', 'kirchner', 6250245, '1990-08-17', '1552910113', 'cfk@fpv.gov.ar');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (11, 'diego', 'maradona', 19158655, '1985-02-27', '1533614854', 'diego@dios.com.ar');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (12, 'martín', 'palermo', 5974379, '1918-06-09', '1598773169', 'martin@palermo.com.ar');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (13, 'guillermo', 'barros schelotto', 3910113, '1982-05-03', '1550205695', 'guille@melli.com.ar');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (14, 'susú', 'pecoraro', 7547862, '1935-04-03', '1566959505', 'susu@pecoraro.com.ar');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (15, 'norma', 'aleandro', 26614854, '1992-03-18', '1591554115', 'norma@aleandro.com.ar');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (16, 'soledad', 'silveyra', 7773169, '1957-07-28', '1591844522', 'sole@silveyra.com.ar');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (17, 'libertad', 'lamarque', 32205695, '1971-03-07', '1563639690', 'libertad@lamarque.com.ar');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (18, 'ana maría', 'picchio', 19020903, '1946-08-06', '1548192117', 'ana.maria@picchio.com.ar');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (19, 'niní', 'marshall', 10535508, '1951-09-07', '1597996045', 'nini@marshall.com');
+                      insert into cliente (id_cliente, nombre, apellido, dni, fecha_nacimiento, telefono, email) values (20, 'claudia', 'lapacó', 30934609, '1961-08-03', '1520054879', 'claudia@lapaco.com.ar');
 
-                      insert into datos_de_prueba (id_orden, operacion, id_cliente) values (1, 'nuevo llamado', 21);
-                      insert into datos_de_prueba (id_orden, operacion, id_cliente) values (2, 'nuevo llamado', 4);
-                      insert into datos_de_prueba (id_orden, operacion) values (3, 'atencion llamado');
-                      insert into datos_de_prueba (id_orden, operacion) values (4, 'atencion llamado');
-                      insert into datos_de_prueba (id_orden, operacion, id_cliente) values (5, 'nuevo llamado', 8);
-                      insert into datos_de_prueba (id_orden, operacion, id_cliente) values (6, 'nuevo llamado', 12);
-                      insert into datos_de_prueba (id_orden, operacion, id_cliente) values (7, 'nuevo llamado', 16);
-                      insert into datos_de_prueba (id_orden, operacion, id_cola_atencion) values (8, 'baja llamado', 2);
-                      insert into datos_de_prueba (id_orden, operacion, id_cola_atencion) values (9, 'baja llamado', 2);
+                      insert into datos_de_prueba (id_orden, operacion, id_cliente) values (1,'nuevo llamado', 21);
+                      insert into datos_de_prueba (id_orden, operacion, id_cliente) values (2,'nuevo llamado', 4);
+                      insert into datos_de_prueba (id_orden, operacion) values (3,'atencion llamado');
+                      insert into datos_de_prueba (id_orden, operacion) values (4,'atencion llamado');
+                      insert into datos_de_prueba (id_orden, operacion, id_cliente) values (5,'nuevo llamado', 8);
+                      insert into datos_de_prueba (id_orden, operacion, id_cliente) values (6,'nuevo llamado', 12);
+                      insert into datos_de_prueba (id_orden, operacion, id_cliente) values (7,'nuevo llamado', 16);
+                      insert into datos_de_prueba (id_orden, operacion, id_cola_atencion) values (8,'baja llamado', 2);
+                      insert into datos_de_prueba (id_orden, operacion, id_cola_atencion) values (9,'baja llamado', 2);
                       insert into datos_de_prueba (id_orden, operacion, id_cliente) values (10, 'nuevo llamado', 20);
-                      insert into datos_de_prueba (id_orden, operacion, id_cola_atencion, tipo_tramite, descripcion) values (11, 'alta tramite', 1, 'consulta', '¿Es posible suspender temporalmente el servicio por 2 meses? (vacaciones)');
-                      insert into datos_de_prueba (id_orden, operacion, id_cola_atencion, tipo_tramite, descripcion) values (12, 'alta tramite', 1, 'reclamo', 'El monto de la última factura fue debitado dos veces en la tarjeta de crédito');
+                      insert into datos_de_prueba (id_orden, operacion, id_cola_atencion, tipo_tramite, descripcion_tramite) values (11, 'alta tramite', 1, 'consulta', '¿Es posible suspender temporalmente el servicio por 2 meses? (vacaciones)');
+                      insert into datos_de_prueba (id_orden, operacion, id_cola_atencion, tipo_tramite, descripcion_tramite) values (12, 'alta tramite', 1, 'reclamo', 'El monto de la última factura fue debitado dos veces en la tarjeta de crédito');
                       insert into datos_de_prueba (id_orden, operacion) values (13, 'atencion llamado');
                       insert into datos_de_prueba (id_orden, operacion) values (14, 'atencion llamado');
                       insert into datos_de_prueba (id_orden, operacion) values (15, 'atencion llamado');
