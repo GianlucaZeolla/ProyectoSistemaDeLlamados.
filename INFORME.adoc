@@ -15,7 +15,7 @@ Se tomaron decisiones de diseño que priorizan la integridad referencial, la nor
 
 - El sistema completo incluye:
 
-* Ingreso y atención de llamados.
+* Ingreso, baja y  atención de llamados.
 * Alta y cierre de trámites.
 * Cálculo y actualización de métricas de operadores.
 * Envío automático de correos electrónicos.
@@ -102,7 +102,7 @@ select coalesce(max(id_error), 0) + 1 into v_id_error from error;
 
 Este fragmento se encuentra dentro de procedimientos almacenados. Genera un nuevo ID para la tabla error tomando el máximo actual y sumando uno. Se usa para insertar un nuevo error en caso de validaciones fallidas.
 
-=== Generación de ID de cola de atención
+=== Codificación de manejo de errores
 
 [source,sql]
 ----
