@@ -1,5 +1,5 @@
 = Trabajo Practico Base de Datos II: Sistema de llamados
-Saibur <mirkosaibur@gmail.com> Zeolla <gianluze14@gmail.com> Fernandez <ferzmati@gmail.com> de Antueno <valendeantu@hotmail.com>
+Saibur, Mirko <mirkosaibur@gmail.com> Zeolla, Gianluca <gianluze14@gmail.com> Fernandez, Matias <ferzmati@gmail.com> de Antueno, Valentino <valendeantu@hotmail.com>
 v1, {docdate}.
 :title-page: :numbered: :source-highlighter: coderay :tabsize: 4
 
@@ -111,7 +111,7 @@ if err != nil {
     }
 ----
 
-Esto fragmento de codigo se utiliza para manejar errores.
+Este fragmento de código se utiliza para manejar errores.
 
 == Conclusiones
 
