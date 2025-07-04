@@ -302,10 +302,14 @@ func crearSP() {
 }
 
 
-func crearTriggers(){
+func crearTriggers() {
+    fn_tr_rendimiento_operadore()
+    fn_tr_envio_emails()
 
 	fmt.Println("Triggers creados")
+	
 }
+
 
 func probarDatos() {
     db, err := dbConnection()
@@ -344,6 +348,7 @@ func probarDatos() {
                 fmt.Printf("Procesando nuevo llamado para cliente %d\n", idCliente.Int64)
                 result := ingresarLlamado(int(idCliente.Int64))
                 fmt.Printf("Nuevo llamado ingresado con id cola: %d\n", result)
+                fmt.Println("---------------------------------------")
             } else {
                 log.Println("Falta id_cliente para nuevo llamado")
             }
@@ -353,6 +358,7 @@ func probarDatos() {
                 fmt.Printf("Procesando baja llamado para cola %d\n", idCola.Int64)
                 result := desistirLlamado(int(idCola.Int64))
                 fmt.Printf("Baja llamado resultado: %v\n", result)
+                fmt.Println("---------------------------------------")
             } else {
                 log.Println("Falta id_cola_atencion para baja llamado")
             }
@@ -361,12 +367,14 @@ func probarDatos() {
             fmt.Println("Procesando atención llamado")
             result := atenderLlamado()
             fmt.Printf("Atencion llamado resultado: %v\n", result)
+            fmt.Println("---------------------------------------")
 
         case "alta tramite":
             if idCola.Valid && tipo.Valid && descripcion.Valid {
                 fmt.Printf("Procesando alta tramite para cola %d, tipo %s\n", idCola.Int64, tipo.String)
                 idTram := altaTramite(int(idCola.Int64), tipo.String, descripcion.String)
                 fmt.Printf("Alta tramite creada con id: %d\n", idTram)
+                fmt.Println("---------------------------------------")
             } else {
                 log.Println("Faltan datos para alta tramite")
             }
@@ -376,6 +384,7 @@ func probarDatos() {
                 fmt.Printf("Procesando fin llamado para cola %d\n", idCola.Int64)
                 result := finalizarLlamado(int(idCola.Int64))
                 fmt.Printf("Fin llamado resultado: %v\n", result)
+                fmt.Println("---------------------------------------")
             } else {
                 log.Println("Falta id_cola_atencion para fin llamado")
             }
@@ -385,6 +394,7 @@ func probarDatos() {
                 fmt.Printf("Procesando cierre tramite %d con estado %s\n", idTramite.Int64, estadoCierre.String)
                 result := cerrarTramite(int(idTramite.Int64), estadoCierre.String, respuesta.String)
                 fmt.Printf("Cierre tramite resultado: %v\n", result)
+                fmt.Println("---------------------------------------")
             } else {
                 log.Println("Faltan datos para cierre tramite")
             }
@@ -859,6 +869,172 @@ func sp_cerrar_tramite() {
 	}
 }
 
+func fn_tr_rendimiento_operadore() {
+	db, err := dbConnection()
+	if err != nil {
+		log.Fatal("Error de conexión:", err)
+	}
+	defer db.Close()
+	
+_, err = db.Exec(`
+         create or replace function fn_tr_rendimiento_operadore()
+         returns trigger as $$
+         
+         declare
+         	v_fecha date := current_date;
+         	v_duracion interval;
+         	aux record;
+         
+         begin
+         	if new.id_operadore is null then
+         		return new;
+         	end if;
+         
+         	v_duracion := new.f_fin_atencion - new.f_inicio_atencion;
+         
+         	select * from rendimiento_operadore
+         	where id_operadore = new.id_operadore
+         	  and fecha_atencion = v_fecha
+         	into aux;
+         
+         	if not found then
+         		insert into rendimiento_operadore (
+         			id_operadore, fecha_atencion,
+         			duracion_total_atenciones, cantidad_total_atenciones,
+         			duracion_promedio_total_atenciones,
+         			duracion_atenciones_finalizadas, cantidad_atenciones_finalizadas,
+         			duracion_promedio_atenciones_finalizadas,
+         			duracion_atenciones_desistidas, cantidad_atenciones_desistidas,
+         			duracion_promedio_atenciones_desistidas
+         		) values (
+         			new.id_operadore, v_fecha,
+         			v_duracion, 1, v_duracion,
+         			case when new.estado = 'finalizado' then v_duracion else interval '0' end,
+         			case when new.estado = 'finalizado' then 1 else 0 end,
+         			case when new.estado = 'finalizado' then v_duracion else null end,
+         			case when new.estado = 'desistido' then v_duracion else interval '0' end,
+         			case when new.estado = 'desistido' then 1 else 0 end,
+         			case when new.estado = 'desistido' then v_duracion else null end
+         		);
+         	else
+         		update rendimiento_operadore
+         		set
+         			duracion_total_atenciones = aux.duracion_total_atenciones + v_duracion,
+         			cantidad_total_atenciones = aux.cantidad_total_atenciones + 1,
+         			duracion_promedio_total_atenciones =
+         				(aux.duracion_total_atenciones + v_duracion) / (aux.cantidad_total_atenciones + 1),
+         			duracion_atenciones_finalizadas = case
+         				when new.estado = 'finalizado' then aux.duracion_atenciones_finalizadas + v_duracion
+         				else aux.duracion_atenciones_finalizadas
+         			end,
+         			cantidad_atenciones_finalizadas = case
+         				when new.estado = 'finalizado' then aux.cantidad_atenciones_finalizadas + 1
+         				else aux.cantidad_atenciones_finalizadas
+         			end,
+         			duracion_promedio_atenciones_finalizadas = case
+         				when new.estado = 'finalizado' then
+         					(aux.duracion_atenciones_finalizadas + v_duracion) / (aux.cantidad_atenciones_finalizadas + 1)
+         				else aux.duracion_promedio_atenciones_finalizadas
+         			end,
+         			duracion_atenciones_desistidas = case
+         				when new.estado = 'desistido' then aux.duracion_atenciones_desistidas + v_duracion
+         				else aux.duracion_atenciones_desistidas
+         			end,
+         			cantidad_atenciones_desistidas = case
+         				when new.estado = 'desistido' then aux.cantidad_atenciones_desistidas + 1
+         				else aux.cantidad_atenciones_desistidas
+         			end,
+         			duracion_promedio_atenciones_desistidas = case
+         				when new.estado = 'desistido' then
+         					(aux.duracion_atenciones_desistidas + v_duracion) / (aux.cantidad_atenciones_desistidas + 1)
+         				else aux.duracion_promedio_atenciones_desistidas
+         			end
+         		where id_operadore = new.id_operadore
+         		  and fecha_atencion = v_fecha;
+         	end if;
+         
+         	return new;
+         end;
+         
+         $$ language plpgsql;
+         
+         create trigger tr_rendimiento_operadore
+         after update on cola_atencion
+         for each row
+         when (new.estado in ('finalizado', 'desistido') and old.estado <> new.estado)
+         execute function fn_tr_rendimiento_operadore();
+         
+         `)
+	if err != nil {
+		log.Fatal("Error creando SP cerrar_tramite:", err)
+		
+	}
+}
 
+func fn_tr_envio_emails() {
+	db, err := dbConnection()
+	if err != nil {
+		log.Fatal("Error de conexión:", err)
+	}
+	defer db.Close()
+	
+_, err = db.Exec(`
+         create or replace function fn_tr_envio_emails()
+         returns trigger as $$
+         declare
+             cliente_record record;
+             asunto text;
+             cuerpo text;
+         begin
+             -- Obtener datos del cliente
+             select * into cliente_record from cliente where id_cliente = new.id_cliente;
+         
+             -- Si es un insert: alta de trámite
+             if tg_op = 'INSERT' then
+                 asunto := 'Skynet - nuevo trámite: ' || new.id_tramite;
+                 cuerpo := format(
+                     'Cliente: %s %s (ID: %s)
+         Tipo de trámite: %s
+         Fecha y hora de inicio: %s
+         Descripción: %s',
+                     cliente_record.nombre, cliente_record.apellido, new.id_cliente,
+                     new.tipo_tramite, new.f_inicio_gestion, new.descripcion
+                 );
+         
+             -- Si es un update: cierre de trámite
+             elsif tg_op = 'UPDATE' and old.estado = 'iniciado' and new.estado in ('solucionado', 'rechazado') then
+                 asunto := 'Skynet - cierre de trámite: ' || new.id_tramite;
+                 cuerpo := format(
+                     'Cliente: %s %s (ID: %s)
+         Tipo de trámite: %s
+         Inicio: %s
+         Fin: %s
+         Descripción: %s
+         Estado: %s
+         Respuesta: %s',
+                     cliente_record.nombre, cliente_record.apellido, new.id_cliente,
+                     new.tipo_tramite, new.f_inicio_gestion, new.f_fin_gestion,
+                     new.descripcion, new.estado, new.respuesta
+                 );
+             else
+                 return new; -- No se cumple ninguna condición
+             end if;
+         
+             -- Insertar email en estado pendiente
+             insert into envio_email (
+                 f_generacion, email_cliente, asunto, cuerpo, f_envio, estado
+             ) values (
+                 current_timestamp, cliente_record.email, asunto, cuerpo, null, 'pendiente'
+             );
+         
+             return new;
+         end;
+         $$ language plpgsql;
+     `)
 
+if err != nil {
+		log.Fatal("Error creando SP cerrar_tramite:", err)
+		
+	}
+}
 
