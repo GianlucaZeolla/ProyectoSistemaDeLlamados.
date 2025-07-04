@@ -8,6 +8,7 @@ import (
     "log"
     "strings"
     
+    
 )
 
 func main() {
@@ -307,40 +308,95 @@ func crearTriggers(){
 }
 
 func probarDatos() {
-    db, _ := dbConnection()
+    db, err := dbConnection()
+    if err != nil {
+        log.Fatal(err)
+    }
     defer db.Close()
 
-    rows, _ := db.Query("SELECT operacion, id_cliente, id_cola_atencion, tipo_tramite, descripcion_tramite, id_tramite, estado_cierre_tramite, respuesta_tramite FROM datos_de_prueba ORDER BY id_orden")
+    rows, err := db.Query("SELECT operacion, id_cliente, id_cola_atencion, tipo_tramite, descripcion_tramite, id_tramite, estado_cierre_tramite, respuesta_tramite FROM datos_de_prueba ORDER BY id_orden")
+    if err != nil {
+        log.Fatal(err)
+    }
     defer rows.Close()
 
     for rows.Next() {
-        var op string
-        var idCliente, idCola, idTramite int
-        var tipo, descripcion, estado, respuesta string
+        var operacion sql.NullString
+        var idCliente, idCola, idTramite sql.NullInt64
+        var tipo, descripcion, estadoCierre, respuesta sql.NullString
 
-        _ = rows.Scan(&op, &idCliente, &idCola, &tipo, &descripcion, &idTramite, &estado, &respuesta)
+        err := rows.Scan(&operacion, &idCliente, &idCola, &tipo, &descripcion, &idTramite, &estadoCierre, &respuesta)
+        if err != nil {
+            log.Println("Error leyendo fila:", err)
+            continue
+        }
 
-        switch strings.TrimSpace(op) {
+        if !operacion.Valid {
+            log.Println("Operacion nula, fila saltada")
+            continue
+        }
+
+        oper := strings.TrimSpace(operacion.String)
+
+        switch oper {
         case "nuevo llamado":
-            ingresarLlamado(idCliente)
-        case "atencion llamado":
-            atenderLlamado()
+            if idCliente.Valid {
+                fmt.Printf("Procesando nuevo llamado para cliente %d\n", idCliente.Int64)
+                result := ingresarLlamado(int(idCliente.Int64))
+                fmt.Printf("Nuevo llamado ingresado con id cola: %d\n", result)
+            } else {
+                log.Println("Falta id_cliente para nuevo llamado")
+            }
+
         case "baja llamado":
-            desistirLlamado(idCola)
+            if idCola.Valid {
+                fmt.Printf("Procesando baja llamado para cola %d\n", idCola.Int64)
+                result := desistirLlamado(int(idCola.Int64))
+                fmt.Printf("Baja llamado resultado: %v\n", result)
+            } else {
+                log.Println("Falta id_cola_atencion para baja llamado")
+            }
+
+        case "atencion llamado":
+            fmt.Println("Procesando atención llamado")
+            result := atenderLlamado()
+            fmt.Printf("Atencion llamado resultado: %v\n", result)
+
         case "alta tramite":
-            altaTramite(idCola, tipo, descripcion)
+            if idCola.Valid && tipo.Valid && descripcion.Valid {
+                fmt.Printf("Procesando alta tramite para cola %d, tipo %s\n", idCola.Int64, tipo.String)
+                idTram := altaTramite(int(idCola.Int64), tipo.String, descripcion.String)
+                fmt.Printf("Alta tramite creada con id: %d\n", idTram)
+            } else {
+                log.Println("Faltan datos para alta tramite")
+            }
+
         case "fin llamado":
-            finalizarLlamado(idCola)
+            if idCola.Valid {
+                fmt.Printf("Procesando fin llamado para cola %d\n", idCola.Int64)
+                result := finalizarLlamado(int(idCola.Int64))
+                fmt.Printf("Fin llamado resultado: %v\n", result)
+            } else {
+                log.Println("Falta id_cola_atencion para fin llamado")
+            }
+
         case "cierre tramite":
-            cerrarTramite(idTramite, estado, respuesta)
+            if idTramite.Valid && estadoCierre.Valid && respuesta.Valid {
+                fmt.Printf("Procesando cierre tramite %d con estado %s\n", idTramite.Int64, estadoCierre.String)
+                result := cerrarTramite(int(idTramite.Int64), estadoCierre.String, respuesta.String)
+                fmt.Printf("Cierre tramite resultado: %v\n", result)
+            } else {
+                log.Println("Faltan datos para cierre tramite")
+            }
+
         default:
-            fmt.Println("Operación desconocida:", op)
+            log.Println("Operacion desconocida:", oper)
         }
     }
 
-	if err := rows.Err(); err != nil {
-		log.Fatal(err)
-	}
+    if err := rows.Err(); err != nil {
+        log.Fatal(err)
+    }
 }
 
 
@@ -683,49 +739,46 @@ func sp_alta_tramite() {
 		create or replace function sp_alta_tramite(_id_cola int, _tipo char(10), _descripcion text)
 		returns int as $$
 		declare
-			aux record;
-			v_id_tramite int;
-			v_new_id int;
+		  aux record;
+		  v_id_tramite int;
+		  v_new_id int;
 		begin
-			if _tipo not in ('consulta', 'reclamo') then
-				select coalesce(max(id_error), 0) + 1 into v_new_id from error;
+		  if _tipo not in ('consulta', 'reclamo') then
+		    insert into error (
+		      operacion, id_cola_atencion, tipo_tramite, f_error, motivo
+		    ) values (
+		      'alta tramite', _id_cola, _tipo, current_timestamp,
+		      '?tipo de trámite no válido'
+		    );
+		    return -1;
+		  end if;
 		
-				insert into error (
-					id_error, operacion, id_cola_atencion, tipo_tramite, f_error, motivo
-				) values (
-					v_new_id, 'alta tramite', _id_cola, _tipo, current_timestamp,
-					'?tipo de trámite no válido'
-				);
-				return -1;
-			end if;
+		  select id_cliente, estado from cola_atencion
+		  where id_cola_atencion = _id_cola
+		  into aux;
 		
-			select id_cliente, estado from cola_atencion
-			where id_cola_atencion = _id_cola
-			into aux;
+		  if not found or aux.estado = 'en espera' then
+		    insert into error (
+		      operacion, id_cola_atencion, tipo_tramite, f_error, motivo
+		    ) values (
+		      'alta tramite', _id_cola, _tipo, current_timestamp,
+		      '?id de cola de atención no válido'
+		    );
+		    return -1;
+		  end if;
 		
-			if not found or aux.estado = 'en espera' then
-				select coalesce(max(id_error), 0) + 1 into v_new_id from error;
+		  -- Generar nuevo id_tramite manualmente
+		  select coalesce(max(id_tramite), 0) + 1 into v_new_id from tramite;
 		
-				insert into error (
-					id_error, operacion, id_cola_atencion, tipo_tramite, f_error, motivo
-				) values (
-					v_new_id, 'alta tramite', _id_cola, _tipo, current_timestamp,
-					'?id de cola de atención no válido'
-				);
-				return -1;
-			end if;
+		  insert into tramite (
+		    id_tramite, id_cliente, id_cola_atencion, tipo_tramite,
+		    f_inicio_gestion, descripcion, estado
+		  ) values (
+		    v_new_id, aux.id_cliente, _id_cola, _tipo,
+		    current_timestamp, _descripcion, 'iniciado'
+		  );
 		
-			insert into tramite (
-				id_cliente, id_cola_atencion, tipo_tramite,
-				f_inicio_gestion, descripcion, estado
-			) values (
-				aux.id_cliente, _id_cola, _tipo,
-				current_timestamp, _descripcion, 'iniciado'
-			)
-			returning id_tramite into v_id_tramite;
-		
-			return v_id_tramite;
-		
+		  return v_new_id;
 		end;
 		$$ language plpgsql;
 		`)
@@ -742,18 +795,20 @@ func sp_cerrar_tramite() {
 	}
 	defer db.Close()
 
-		_, err = db.Exec(`create or replace function sp_cerrar_tramite(_id_tramite int, _estado_cierre char(15), _respuesta text)
+		_, err = db.Exec(`
+		create or replace function sp_cerrar_tramite(_id_tramite int, _estado_cierre char(15), _respuesta text)
 		returns boolean as $$
-		
 		declare
 			aux record;
-		
+			v_new_id int;
 		begin
 			if _estado_cierre not in ('solucionado', 'rechazado') then
+				select coalesce(max(id_error), 0) + 1 into v_new_id from error;
+		
 				insert into error (
-					operacion, id_tramite, estado_cierre_tramite, f_error, motivo
+					id_error, operacion, id_tramite, estado_cierre_tramite, f_error, motivo
 				) values (
-					'cierre tramite', _id_tramite, _estado_cierre, current_timestamp,
+					v_new_id, 'cierre tramite', _id_tramite, _estado_cierre, current_timestamp,
 					'?estado de cierre no válido'
 				);
 				return false;
@@ -764,20 +819,24 @@ func sp_cerrar_tramite() {
 			into aux;
 		
 			if not found then
+				select coalesce(max(id_error), 0) + 1 into v_new_id from error;
+		
 				insert into error (
-					operacion, id_tramite, estado_cierre_tramite, f_error, motivo
+					id_error, operacion, id_tramite, estado_cierre_tramite, f_error, motivo
 				) values (
-					'cierre tramite', _id_tramite, _estado_cierre, current_timestamp,
+					v_new_id, 'cierre tramite', _id_tramite, _estado_cierre, current_timestamp,
 					'?id de trámite no válido'
 				);
 				return false;
 			end if;
 		
 			if aux.estado <> 'iniciado' then
+				select coalesce(max(id_error), 0) + 1 into v_new_id from error;
+		
 				insert into error (
-					operacion, id_tramite, estado_cierre_tramite, f_error, motivo
+					id_error, operacion, id_tramite, estado_cierre_tramite, f_error, motivo
 				) values (
-					'cierre tramite', _id_tramite, _estado_cierre, current_timestamp,
+					v_new_id, 'cierre tramite', _id_tramite, _estado_cierre, current_timestamp,
 					'?el trámite se encuentra cerrado'
 				);
 				return false;
@@ -792,8 +851,8 @@ func sp_cerrar_tramite() {
 			return true;
 		
 		end;
-		
-		$$ language plpgsql;`)
+		$$ language plpgsql;
+		`)
 
 		if err != nil {
 		log.Fatal("Error creando SP cerrar_tramite:", err)
