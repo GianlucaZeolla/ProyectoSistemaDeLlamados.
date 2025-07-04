@@ -21,46 +21,95 @@ El sistema completo incluye:
 - Envío automático de correos electrónicos.
 - Registro de errores operativos.
 
-== Implementación 
+== Implementación
 
-El sistema fue implementado usando PostgreSQL como motor de base de datos y el lenguaje Go para la interfaz de consola.
+El sistema fue implementado usando PostgreSQL como motor de base de datos y el lenguaje Go para la interfaz de consola. La lógica principal del negocio se encuentra encapsulada en procedimientos almacenados y triggers, mientras que Go actúa como intermediario para invocar estos procedimientos y manejar la interacción con el usuario.
 
-=== Conexion a la base de datos [source,go]
-
-func dbConnection() (*sql.DB, error) {// Abre una conexion Postgresql definida en variables de entorno o constantes}
-
-=== creacion y configuracion
+=== Conexión a la base de datos
 
 [source,go]
 ----
-func crearDB() {...} func createTables() {...} func createPK(), create FK(){...} func eliminar PK(),
-eliminarFK() {...} func cargarDatos() {...}
+func dbConnection() (*sql.DB, error) {
+    db, err := sql.Open("postgres", "user=lucifer host=localhost dbname=deantueno_fernandez_saibur_zeolla_db2 sslmode=disable")
+    if err != nil {
+        log.Fatal(err)
+    }
+    return db, nil
+}
 ----
 
-Cada función ejecuta sentencias SQL para preparar o limpiar la base de
-datos.
+Esta función establece una conexión a la base de datos PostgreSQL. Es utilizada en todas las operaciones para ejecutar consultas SQL desde Go.
 
-=== Stored Proccedures se define funciones PL/pgSQL para automatizar la logica del negocio
+=== Importación de librerías
 
+[source,go]
+----
+import (
+    "database/sql"
+    "fmt"
+    _ "github.com/lib/pq"
+    "log"
+    "strings"
+)
+----
 
-Funciones auxiliares en Go invocan estos SP y devuelven valores de exito o codigo de error.
+Estas son las librerías requeridas para manejar conexiones SQL, logs, cadenas de texto y operaciones comunes en Go.
 
-===Logica de llamados y tramites 
+=== Ejecución de operaciones de prueba con datos
+
+[source,go]
+----
+func probarDatos() {
+    db, err := dbConnection()
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer db.Close()
+
+    rows, err := db.Query("SELECT operacion, id_cliente, id_cola_atencion, tipo_tramite, descripcion_tramite, id_tramite, estado_cierre_tramite, respuesta_tramite FROM datos_de_prueba ORDER BY id_orden")
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer rows.Close()
+----
+Esta función recorre los registros de prueba almacenados en la tabla datos_de_prueba y ejecuta operaciones en base a los datos cargados. Es útil para automatizar el testeo del sistema.
+
+=== Iteración sobre las operaciones leídas
+
+[source,go]
+----
+for rows.Next() {
+    var operacion sql.NullString
+    var idCliente, idCola, idTramite sql.NullInt64
+    var tipo, descripcion, estadoCierre, respuesta sql.NullString
+
+    oper := strings.TrimSpace(operacion.String)
+
+    switch oper {
+    // Aquí se ejecutan distintos procedimientos en función del valor de la operación
+    ...
+    }
+}
+----
+Este bloque recorre cada fila del resultado y ejecuta la acción correspondiente (nuevo llamado, alta de trámite, cierre, etc.) mediante un switch.
+
+=== Generación de ID de error
 
 [source,sql]
 ----
-ingresarLlamado(idCliente int) int Ejecuta un sp_ingresar_llamado.
-
-desistirLlamado(idCola int) bool Marca llamado como desistido.
-
-atenderLlamado() bool Atiende el siguiente en cola.
-
-altaTramite(idCola int, tipo, desc String) int Crea un tramite.
-
-finalizarLlamado(idCola int) bool Cierra un llamado.
-
-cerrarTramite(idTramite int, estado, resp string) bool Cierra tramite.
+select coalesce(max(id_error), 0) + 1 into v_id_error from error;
 ----
+
+Este fragmento se encuentra dentro de procedimientos almacenados. Genera un nuevo ID para la tabla error tomando el máximo actual y sumando uno. Se usa para insertar un nuevo error en caso de validaciones fallidas.
+
+=== Generación de ID de cola de atención
+
+[source,sql]
+----
+select coalesce(max(id_cola_atencion), 0) + 1 into v_id_cola from cola_atencion;
+----
+
+De forma similar al anterior, este fragmento se utiliza para generar un nuevo id_cola_atencion cuando se ingresa un nuevo llamado. Garantiza unicidad sin usar SERIAL.
 
 == Conclusiones
 
