@@ -111,7 +111,7 @@ if err != nil {
     }
 ----
 
-Este fragmento de código se utiliza para manejar errores.
+Esta práctica permite detectar y reportar fallas rápidamente, previniendo que el programa continúe ejecutándose en un estado inconsistente.
 
 == Conclusiones
 
