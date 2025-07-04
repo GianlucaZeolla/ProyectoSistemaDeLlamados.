@@ -1,10 +1,13 @@
 package main
 
 import (
+
     "database/sql"
     "fmt"
     _ "github.com/lib/pq"
     "log"
+    "strings"
+    
 )
 
 func main() {
@@ -100,9 +103,9 @@ func createTables() {
     create table cola_atencion (id_cola_atencion int, id_cliente int, f_inicio_llamado timestamp, id_operadore int, f_inicio_atencion timestamp, f_fin_atencion timestamp, estado char(15));
     create table tramite (id_tramite int, id_cliente int, id_cola_atencion int, tipo_tramite char(10), f_inicio_gestion timestamp, descripcion text, f_fin_gestion timestamp, respuesta text, estado char(15));
     create table rendimiento_operadore (id_operadore int, fecha_atencion date, duracion_total_atenciones interval, cantidad_total_atenciones int, duracion_promedio_total_atenciones interval, duracion_atenciones_finalizadas interval, cantidad_atenciones_finalizadas int, duracion_promedio_atenciones_finalizadas interval, duracion_atenciones_desistidas interval, cantidad_atenciones_desistidas int, duracion_promedio_atenciones_desistidas interval);
-    create table error (id_error int, operacion char(15), id_cliente int, id_cola_atencion int, tipo_tramite char(10), id_tramite int, estado_cierre_tramite char(15), f_error timestamp, motivo varchar(80));
+    create table error (id_error int, operacion char(20), id_cliente int, id_cola_atencion int, tipo_tramite char(10), id_tramite int, estado_cierre_tramite char(15), f_error timestamp, motivo varchar(80));
     create table envio_email (id_email int, f_generacion timestamp, email_cliente text, asunto text, cuerpo text, f_envio timestamp, estado char(10));
-    create table datos_de_prueba(id_orden int, operacion char(16), id_cliente int, id_cola_atencion int, tipo_tramite char(10), descripcion_tramite text, id_tramite int, estado_cierre_tramite char(15), respuesta_tramite text) 
+    create table datos_de_prueba(id_orden int, operacion char(20), id_cliente int, id_cola_atencion int, tipo_tramite char(20), descripcion_tramite text, id_tramite int, estado_cierre_tramite char(20), respuesta_tramite text) 
     `)
     
     if err != nil {
@@ -189,7 +192,7 @@ func eliminarFK() {
 		alter table error drop constraint fk_error_tramite restrict;
 		alter table datos_de_prueba drop constraint fk_dp_cliente restrict;
 		alter table datos_de_prueba drop constraint fk_dp_cola restrict;
-		alter table datos_de_prueba drop constraint fk_dp_tramite restrict;
+		alter table datos_de_prueba drop constraint fk_dp_tramite restrict; 
 	`)
 	if err != nil {
 		log.Fatal(err)
@@ -288,6 +291,11 @@ func cargarDatos() {
 
 func crearSP() {
 	sp_ingresarLlamado()
+	sp_desistir_llamado()
+	sp_atender_llamado()
+	sp_finalizar_llamado()
+	sp_alta_tramite()
+	sp_cerrar_tramite()
 	
 	fmt.Println("Stored procedures creados")
 }
@@ -299,83 +307,36 @@ func crearTriggers(){
 }
 
 func probarDatos() {
-	db, err := dbConnection()
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer db.Close()
+    db, _ := dbConnection()
+    defer db.Close()
 
-	rows, err := db.Query("SELECT operacion, id_cliente, id_cola_atencion, tipo_tramite, descripcion_tramite, id_tramite, estado_cierre_tramite, respuesta_tramite FROM datos_de_prueba ORDER BY id_orden")
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer rows.Close()
+    rows, _ := db.Query("SELECT operacion, id_cliente, id_cola_atencion, tipo_tramite, descripcion_tramite, id_tramite, estado_cierre_tramite, respuesta_tramite FROM datos_de_prueba ORDER BY id_orden")
+    defer rows.Close()
 
-	for rows.Next() {
-		var operacion sql.NullString
-		var idCliente, idCola, idTramite sql.NullInt64
-		var tipo, descripcion, estadoCierre, respuesta sql.NullString
+    for rows.Next() {
+        var op string
+        var idCliente, idCola, idTramite int
+        var tipo, descripcion, estado, respuesta string
 
-		err := rows.Scan(&operacion, &idCliente, &idCola, &tipo, &descripcion, &idTramite, &estadoCierre, &respuesta)
-		if err != nil {
-			log.Println("Error leyendo fila:", err)
-			continue
-		}
+        _ = rows.Scan(&op, &idCliente, &idCola, &tipo, &descripcion, &idTramite, &estado, &respuesta)
 
-		if !operacion.Valid {
-			log.Println("Operacion nula, fila saltada")
-			continue
-		}
-
-		switch operacion.String {
-		case "nuevo llamado":
-			if idCliente.Valid {
-				result := ingresarLlamado(int(idCliente.Int64))
-				fmt.Printf("Nuevo llamado ingresado para cliente %d, id de cola: %d\n", idCliente.Int64, result)
-			} else {
-				log.Println("Falta id_cliente para nuevo llamado")
-			}
-
-		case "baja llamado":
-			if idCola.Valid {
-				result := desistirLlamado(int(idCola.Int64))
-				fmt.Printf("Baja llamado para cola %d: %v\n", idCola.Int64, result)
-			} else {
-				log.Println("Falta id_cola_atencion para baja llamado")
-			}
-
-		case "atencion llamado":
-			result := atenderLlamado()
-			fmt.Printf("Atencion llamado resultado: %v\n", result)
-
-		case "alta tramite":
-			if idCola.Valid && tipo.Valid && descripcion.Valid {
-				idTram := altaTramite(int(idCola.Int64), tipo.String, descripcion.String)
-				fmt.Printf("Alta tramite creada con id: %d\n", idTram)
-			} else {
-				log.Println("Faltan datos para alta tramite")
-			}
-
-		case "fin llamado":
-			if idCola.Valid {
-				result := finalizarLlamado(int(idCola.Int64))
-				fmt.Printf("Fin llamado resultado para cola %d: %v\n", idCola.Int64, result)
-			} else {
-				log.Println("Falta id_cola_atencion para fin llamado")
-			}
-
-		case "cierre tramite":
-			if idTramite.Valid && estadoCierre.Valid && respuesta.Valid {
-				result := cerrarTramite(int(idTramite.Int64), estadoCierre.String, respuesta.String)
-				fmt.Printf("Cierre tramite resultado para tramite %d: %v\n", idTramite.Int64, result)
-			} else {
-				log.Println("Faltan datos para cierre tramite")
-			}
-
-		default:
-			log.Println("Operacion desconocida:", operacion.String)
-		}
-	}
+        switch strings.TrimSpace(op) {
+        case "nuevo llamado":
+            ingresarLlamado(idCliente)
+        case "atencion llamado":
+            atenderLlamado()
+        case "baja llamado":
+            desistirLlamado(idCola)
+        case "alta tramite":
+            altaTramite(idCola, tipo, descripcion)
+        case "fin llamado":
+            finalizarLlamado(idCola)
+        case "cierre tramite":
+            cerrarTramite(idTramite, estado, respuesta)
+        default:
+            fmt.Println("Operación desconocida:", op)
+        }
+    }
 
 	if err := rows.Err(); err != nil {
 		log.Fatal(err)
@@ -383,64 +344,24 @@ func probarDatos() {
 }
 
 
-func sp_ingresarLlamado() {
-	db, err := dbConnection()
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer db.Close()
-
-	_, err = db.Exec(`
-
-	create or replace function sp_ingresar_llamado(_id_cliente int)
-	returns int as $$
-	declare
-		v_id_cola int;
-		aux record;
-	begin
-		select id_cliente from cliente where id_cliente = _id_cliente into aux;
-
-		if not found then
-			insert into error (
-				operacion, id_cliente, f_error, motivo
-			) values (
-				'nuevo llamado', _id_cliente, current_timestamp, '?id de cliente no válido'
-			);
-			return -1;
-		end if;
-
-		insert into cola_atencion (
-			id_cliente, f_inicio_llamado, estado
-		) values (
-			_id_cliente, current_timestamp, 'en espera'
-		)
-		returning id_cola_atencion into v_id_cola;
-
-		return v_id_cola;
-	end;
-	$$ language plpgsql;
-
-	`)
-	if err != nil {
-		log.Fatal("Error creando SP sp_ingresar_llamado:", err)
-	}
-}
-
 func ingresarLlamado(idCliente int) int {
-	db, err := dbConnection()
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer db.Close()
+    db, err := dbConnection()
+    if err != nil {
+        log.Fatal("Error al conectar a la base de datos:", err)
+    }
+    defer db.Close()
 
-	var resultado int
-	err = db.QueryRow("SELECT sp_ingresar_llamado($1)", idCliente).Scan(&resultado)
-	if err != nil {
-		log.Fatal("Error al ejecutar sp_ingresar_llamado:", err)
-	}
+    var idCola int
+    err = db.QueryRow("SELECT sp_ingresar_llamado($1)", idCliente).Scan(&idCola)
+    if err != nil {
+        log.Println("Error al ejecutar sp_ingresar_llamado:", err)
+        return -1 
+    }
 
-	return resultado
+    return idCola
 }
+
+
 
 func desistirLlamado(idCola int) bool {
 	db, err := dbConnection()
@@ -517,75 +438,368 @@ func cerrarTramite(idTramite int, estado string, respuesta string) bool {
 	return resultado
 }
 
-func enviarEmailAClientes() {
-	db, err :=dbConnection()
+
+//sp
+
+func sp_ingresarLlamado() {
+	db, err := dbConnection()
 	if err != nil {
-		log.Fatal(err)
+		log.Fatal("Error de conexión:", err)
 	}
 	defer db.Close()
 
-	tx, err := db.Begin()
-	if err != nil {
-		log.Printf("Error al iniciar la transaccion: %v", err)
-		return
-	}
-	defer tx.Rollback()
-
-	rows, err := tx.Query(`
-		select id_email, email_cliente, asunto, cuerpo, estado
-		from envio_email
-		where estado = 'pendiente'
-		for update skip locked
-	`)
-	if err !=nil {
-		log.Printf("Error al obtener emails pendientes: %v", err)
-		return
-
-	}
-	defer rows.Close()
-
-
-	for rows.Next() {
-		var (
-			idEmail int
-			emailCliente string
-			asunto string
-			cuerpo string 
-			estado string
-
-		)
-		err = rows.Scan(&idEmail, &emailCliente, &asunto, &cuerpo, &estado)
-		if err !=nil {
-			log.Printf("Error al leer email id %d: %v", idEmail, err)
-			continue
-
-		}
-
-		log.Printf("Enviando email a %s asunto: %s ", emailCliente, asunto)
-
-		_, err = tx.Exec(`
-			update envio_email
-			set estado = 'enviado',
-			   f_envio = current_timestamp
-			where id_email = $1 and estado = 'pendiente'   
+	_, err = db.Exec(`
+	create or replace function sp_ingresar_llamado(_id_cliente int)
+		returns int as $$
+		declare
+		    v_id_cola int;
+		    v_id_error int;
+		    aux record;
+		begin
+		    -- Verificar si existe el cliente
+		    select id_cliente from cliente where id_cliente = _id_cliente into aux;
 		
-		`, idEmail)
+		    if not found then
+		        -- Generar nuevo id_error
+		        select coalesce(max(id_error), 0) + 1 into v_id_error from error;
+		
+		        insert into error (
+		            id_error, operacion, id_cliente, f_error, motivo
+		        ) values (
+		            v_id_error, 'nuevo llamado', _id_cliente, current_timestamp, '?id de cliente no válido'
+		        );
+		        return -1;
+		    end if;
+		
+		    -- Generar nuevo id_cola_atencion
+		    select coalesce(max(id_cola_atencion), 0) + 1 into v_id_cola from cola_atencion;
+		
+		    insert into cola_atencion (
+		        id_cola_atencion, id_cliente, f_inicio_llamado, estado
+		    ) values (
+		        v_id_cola, _id_cliente, current_timestamp, 'en espera'
+		    );
+		
+		    return v_id_cola;
+		end;
+		$$ language plpgsql;
+	`)
+	
+	if err != nil {
+		log.Fatal("Error creando SP ingresar_llamado:", err)
+	}
+	
+}
+
+func sp_desistir_llamado() {
+	db, err := dbConnection()
+	if err != nil {
+		log.Fatal("Error de conexión:", err)
+	}
+	defer db.Close()
+
+    _, err = db.Exec(`
+	create or replace function sp_desistir_llamado(_id_cola int)
+	returns boolean as $$
+	declare
+		aux record;
+		v_new_id int;
+	begin
+		-- buscar estado actual y cliente
+		select estado, id_cliente from cola_atencion where id_cola_atencion = _id_cola into aux;
+	
+		if not found then
+			select coalesce(max(id_error), 0) + 1 into v_new_id from error;
+	
+			insert into error (
+				id_error, operacion, id_cola_atencion, f_error, motivo
+			) values (
+				v_new_id, 'baja llamado', _id_cola, current_timestamp, '?id de cola de atención no válido'
+			);
+			return false;
+		end if;
+	
+		if aux.estado not in ('en espera', 'en linea') then
+			select coalesce(max(id_error), 0) + 1 into v_new_id from error;
+	
+			insert into error (
+				id_error, operacion, id_cliente, id_cola_atencion, f_error, motivo
+			) values (
+				v_new_id, 'baja llamado', aux.id_cliente, _id_cola, current_timestamp,
+				'?el llamado no está en espera ni en línea'
+			);
+			return false;
+		end if;
+	
+		update cola_atencion
+		set estado = 'desistido',
+			f_fin_atencion = case when aux.estado = 'en linea' then current_timestamp else f_fin_atencion end
+		where id_cola_atencion = _id_cola;
+	
+		return true;
+	end;
+	$$ language plpgsql;
+	;`)
 
 		if err != nil {
-			log.Printf("Error al actualizar estado del email %d: %v", idEmail, err)
-			continue
-
-		}
-
+		log.Fatal("Error creando SP desistir llamado:", err)
 	}
-
-	if err := tx.Commit(); err != nil {
-		log.Printf("Error al confirmar transaccion: %v", err)
-		return
-
+}	
+	
+func sp_atender_llamado() {
+	db, err := dbConnection()
+	if err != nil {
+		log.Fatal("Error de conexión:", err)
 	}
+	defer db.Close()
 
-	log.Println("Procesamiento de emails completado exitosamente")
+		_, err = db.Exec(`
+		create or replace function sp_atender_llamado()
+		returns boolean as $$
+		declare
+			aux_cola record;
+			aux_op record;
+			v_new_id int;
+		begin
+			-- obtener primer llamado en espera
+			select * from cola_atencion
+			where estado = 'en espera'
+			order by f_inicio_llamado
+			limit 1
+			into aux_cola;
+		
+			if not found then
+				select coalesce(max(id_error), 0) + 1 into v_new_id from error;
+		
+				insert into error (
+					id_error, operacion, f_error, motivo
+				) values (
+					v_new_id, 'atencion llamado', current_timestamp, '?no existe ningún llamado en espera'
+				);
+				return false;
+			end if;
+		
+			-- obtener operadore disponible
+			select * from operadore
+			where disponible = true
+			limit 1
+			into aux_op;
+		
+			if not found then
+				select coalesce(max(id_error), 0) + 1 into v_new_id from error;
+		
+				insert into error (
+					id_error, operacion, id_cliente, id_cola_atencion, f_error, motivo
+				) values (
+					v_new_id, 'atencion llamado', aux_cola.id_cliente, aux_cola.id_cola_atencion,
+					current_timestamp, '?no existe ningune operadore disponible'
+				);
+				return false;
+			end if;
+		
+			update operadore
+			set disponible = false
+			where id_operadore = aux_op.id_operadore;
+		
+			update cola_atencion
+			set id_operadore = aux_op.id_operadore,
+				f_inicio_atencion = current_timestamp,
+				estado = 'en linea'
+			where id_cola_atencion = aux_cola.id_cola_atencion;
+		
+			return true;
+		end;
+		$$ language plpgsql;
+		`)
 
+		if err != nil {
+		log.Fatal("Error creando SP atender_llamado:", err)
+	}
 }
+
+	
+func sp_finalizar_llamado() {
+	db, err := dbConnection()
+	if err != nil {
+		log.Fatal("Error de conexión:", err)
+	}
+	defer db.Close()
+
+		_, err = db.Exec(`
+		create or replace function sp_finalizar_llamado(_id_cola int)
+		returns boolean as $$
+		declare
+			aux record;
+			v_new_id int;
+		begin
+			select estado, id_cliente from cola_atencion where id_cola_atencion = _id_cola into aux;
+		
+			if not found then
+				select coalesce(max(id_error), 0) + 1 into v_new_id from error;
+		
+				insert into error (
+					id_error, operacion, id_cola_atencion, f_error, motivo
+				) values (
+					v_new_id, 'fin llamado', _id_cola, current_timestamp, '?id de cola de atención no válido'
+				);
+				return false;
+			end if;
+		
+			if aux.estado <> 'en linea' then
+				select coalesce(max(id_error), 0) + 1 into v_new_id from error;
+		
+				insert into error (
+					id_error, operacion, id_cliente, id_cola_atencion, f_error, motivo
+				) values (
+					v_new_id, 'fin llamado', aux.id_cliente, _id_cola, current_timestamp,
+					'?el llamado no está en línea'
+				);
+				return false;
+			end if;
+		
+			update cola_atencion
+			set estado = 'finalizado',
+				f_fin_atencion = current_timestamp
+			where id_cola_atencion = _id_cola;
+		
+			return true;
+		end;
+		$$ language plpgsql;
+		`)
+
+		if err != nil {
+		log.Fatal("Error creando SP finalizar_llamado:", err)
+	}
+}
+	
+func sp_alta_tramite() {
+	db, err := dbConnection()
+	if err != nil {
+		log.Fatal("Error de conexión:", err)
+	}
+	defer db.Close()
+
+		_, err = db.Exec(`
+		create or replace function sp_alta_tramite(_id_cola int, _tipo char(10), _descripcion text)
+		returns int as $$
+		declare
+			aux record;
+			v_id_tramite int;
+			v_new_id int;
+		begin
+			if _tipo not in ('consulta', 'reclamo') then
+				select coalesce(max(id_error), 0) + 1 into v_new_id from error;
+		
+				insert into error (
+					id_error, operacion, id_cola_atencion, tipo_tramite, f_error, motivo
+				) values (
+					v_new_id, 'alta tramite', _id_cola, _tipo, current_timestamp,
+					'?tipo de trámite no válido'
+				);
+				return -1;
+			end if;
+		
+			select id_cliente, estado from cola_atencion
+			where id_cola_atencion = _id_cola
+			into aux;
+		
+			if not found or aux.estado = 'en espera' then
+				select coalesce(max(id_error), 0) + 1 into v_new_id from error;
+		
+				insert into error (
+					id_error, operacion, id_cola_atencion, tipo_tramite, f_error, motivo
+				) values (
+					v_new_id, 'alta tramite', _id_cola, _tipo, current_timestamp,
+					'?id de cola de atención no válido'
+				);
+				return -1;
+			end if;
+		
+			insert into tramite (
+				id_cliente, id_cola_atencion, tipo_tramite,
+				f_inicio_gestion, descripcion, estado
+			) values (
+				aux.id_cliente, _id_cola, _tipo,
+				current_timestamp, _descripcion, 'iniciado'
+			)
+			returning id_tramite into v_id_tramite;
+		
+			return v_id_tramite;
+		
+		end;
+		$$ language plpgsql;
+		`)
+	
+		if err != nil {
+		log.Fatal("Error creando SP alta_tramite:", err)
+	}
+	}
+	
+func sp_cerrar_tramite() {
+	db, err := dbConnection()
+	if err != nil {
+		log.Fatal("Error de conexión:", err)
+	}
+	defer db.Close()
+
+		_, err = db.Exec(`create or replace function sp_cerrar_tramite(_id_tramite int, _estado_cierre char(15), _respuesta text)
+		returns boolean as $$
+		
+		declare
+			aux record;
+		
+		begin
+			if _estado_cierre not in ('solucionado', 'rechazado') then
+				insert into error (
+					operacion, id_tramite, estado_cierre_tramite, f_error, motivo
+				) values (
+					'cierre tramite', _id_tramite, _estado_cierre, current_timestamp,
+					'?estado de cierre no válido'
+				);
+				return false;
+			end if;
+		
+			select estado, id_cliente, id_cola_atencion from tramite
+			where id_tramite = _id_tramite
+			into aux;
+		
+			if not found then
+				insert into error (
+					operacion, id_tramite, estado_cierre_tramite, f_error, motivo
+				) values (
+					'cierre tramite', _id_tramite, _estado_cierre, current_timestamp,
+					'?id de trámite no válido'
+				);
+				return false;
+			end if;
+		
+			if aux.estado <> 'iniciado' then
+				insert into error (
+					operacion, id_tramite, estado_cierre_tramite, f_error, motivo
+				) values (
+					'cierre tramite', _id_tramite, _estado_cierre, current_timestamp,
+					'?el trámite se encuentra cerrado'
+				);
+				return false;
+			end if;
+		
+			update tramite
+			set f_fin_gestion = current_timestamp,
+				estado = _estado_cierre,
+				respuesta = _respuesta
+			where id_tramite = _id_tramite;
+		
+			return true;
+		
+		end;
+		
+		$$ language plpgsql;`)
+
+		if err != nil {
+		log.Fatal("Error creando SP cerrar_tramite:", err)
+	}
+}
+
+
+
 

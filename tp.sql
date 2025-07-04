@@ -54,7 +54,7 @@ create table rendimiento_operadore (
 
 create table error (
  id_error int, 
- operacion char(15), 
+ operacion char(20), 
  id_cliente int, 
  id_cola_atencion int, 
  tipo_tramite char(10), 
@@ -77,13 +77,13 @@ create table envio_email (
 
 create table datos_de_prueba(
 	id_orden int,
-	operacion char(15),
+	operacion char(20),
 	id_cliente int,
 	id_cola_atencion int,
-	tipo_tramite char(10),
+	tipo_tramite char(20),
 	descripcion_tramite text,
 	id_tramite int,
-	estado_cierre_tramite char(15),
+	estado_cierre_tramite char(20),
 	respuesta_tramite text
 )
 
