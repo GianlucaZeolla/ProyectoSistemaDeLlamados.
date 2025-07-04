@@ -86,7 +86,7 @@ for rows.Next() {
     oper := strings.TrimSpace(operacion.String)
 
     switch oper {
-    // Aquí se ejecutan distintos procedimientos en función del valor de la operación
+    // Aca se ejecutan distintos procedimientos en función del valor de la operación
     ...
     }
 }
